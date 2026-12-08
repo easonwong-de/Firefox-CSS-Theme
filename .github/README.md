@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/firefox-css-theme)](https://www.npmjs.com/package/firefox-css-theme)
 [![Test](https://github.com/easonwong-de/Firefox-CSS-Theme/actions/workflows/test.yml/badge.svg)](https://github.com/easonwong-de/Firefox-CSS-Theme/actions/workflows/test.yml)
 
-Install, manage, and live-debug Firefox CSS themes.
+A toolkit for installing, managing, and live-debugging Firefox CSS themes. An MCP server is also available for agentic DOM inspection and live styling.
 
 ## Getting Started
 
@@ -12,7 +12,7 @@ Install, manage, and live-debug Firefox CSS themes.
 
 ### For Theme Users
 
-Manage installed themes in the interactive TUI:
+Use the interactive TUI to manage your Firefox CSS themes:
 
 ```bash
 npx firefox-css-theme
@@ -28,7 +28,7 @@ npx firefox-css-theme install https://gist.github.com/owner/id # Install from Gi
 npx firefox-css-theme install --css "#TabsToolbar { ... }"     # Install from CSS string
 ```
 
-Run other management commands directly:
+For individual tasks, run a command directly:
 
 ```bash
 npx firefox-css-theme add owner/patch    # Apply a patch on top of installed themes
@@ -40,7 +40,7 @@ npx firefox-css-theme remove [number]    # Remove an installed theme
 
 ### For Theme Authors
 
-Scaffold a project and run Firefox with live CSS hot-reloading:
+Create a theme project, then launch Firefox with live CSS hot-reloading:
 
 ```bash
 npx firefox-css-theme create
@@ -52,7 +52,7 @@ npx firefox-css-theme start
 
 ## MCP Server Usage
 
-Connect MCP clients to a Firefox instance for chrome DOM inspection, style injection, and screenshots.
+Connect your MCP client to Firefox to inspect the browser UI, inject styles, and take screenshots.
 
 ![MCP Usage Example - Customising Close Tab Button](../assets/image.jpg)
 
