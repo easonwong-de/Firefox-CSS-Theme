@@ -119,7 +119,7 @@ jobs:
       - name: Wait for npm propagation
         run: |
           VERSION=$(jq -r .version server.json)
-          for i in {1..30}; do
+          for i in {1..120}; do
               PKG_VER=$(npm view \
                   "firefox-css-theme@${VERSION}" \
                   version --prefer-online 2>/dev/null || true)
