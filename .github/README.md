@@ -83,18 +83,18 @@ Or add it to your MCP client config:
 
 Run `npx firefox-css-theme <command> --help` for options.
 
-| Command                                | Description                                         |
-| -------------------------------------- | --------------------------------------------------- |
-| `firefox-css-theme`                    | Open the interactive theme manager TUI              |
-| `firefox-css-theme install [source]`   | Install a theme into a profile (replaces existing)  |
-| `firefox-css-theme add [source]`       | Apply a patch on top of installed themes            |
-| `firefox-css-theme preview [source]`   | Preview a theme in a temporary Firefox profile      |
-| `firefox-css-theme list`               | List installed themes in a profile                  |
-| `firefox-css-theme remove [theme]`     | Remove an installed theme by number, name, or ID    |
-| `firefox-css-theme update [theme]`     | Update remote GitHub themes                         |
-| `firefox-css-theme enable [theme]`     | Enable a theme                                      |
-| `firefox-css-theme disable [theme]`    | Disable a theme                                     |
-| `firefox-css-theme profiles`           | List detected Firefox profiles                      |
-| `firefox-css-theme create`             | Scaffold a new Firefox CSS theme project            |
-| `firefox-css-theme start`              | Launch Firefox with live bundling and hot-reloading |
-| `firefox-css-theme mcp`                | Start the Model Context Protocol (MCP) server       |
+| Command                              | Description                                         |
+| ------------------------------------ | --------------------------------------------------- |
+| `firefox-css-theme`                  | Open the interactive theme manager TUI              |
+| `firefox-css-theme install [source]` | Install a theme into a profile (replaces existing)  |
+| `firefox-css-theme add [source]`     | Apply a patch on top of installed themes            |
+| `firefox-css-theme preview [source]` | Preview a theme in a temporary Firefox profile      |
+| `firefox-css-theme list`             | List installed themes in a profile                  |
+| `firefox-css-theme remove [theme]`   | Remove an installed theme by number, name, or ID    |
+| `firefox-css-theme update [theme]`   | Update remote GitHub themes                         |
+| `firefox-css-theme enable [theme]`   | Enable a theme                                      |
+| `firefox-css-theme disable [theme]`  | Disable a theme                                     |
+| `firefox-css-theme profiles`         | List detected Firefox profiles                      |
+| `firefox-css-theme create`           | Scaffold a new Firefox CSS theme project            |
+| `firefox-css-theme start`            | Launch Firefox with live bundling and hot-reloading |
+| `firefox-css-theme mcp`              | Start the Model Context Protocol (MCP) server       |
