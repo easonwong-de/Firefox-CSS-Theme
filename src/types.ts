@@ -93,10 +93,95 @@ export interface StartCommandOptions {
 	watch?: boolean;
 }
 
+export type ThemeSourceType = "remote" | "local" | "inline" | "adopted";
+
+export type ThemeProtocol = "ffcss" | "fxcss" | "firefox-css-theme" | "raw";
+
+export type UserJsPrefValue = boolean | number | string;
+
+export interface ThemeSourceInfo {
+	type: ThemeSourceType;
+	protocol: ThemeProtocol;
+	repo?: string;
+	repoUrl?: string;
+	ref?: string;
+	commit?: string;
+	variant?: string;
+	localPath?: string;
+	packageName?: string;
+}
+
+export interface TargetBinding {
+	enabled: boolean;
+	entryFile: string;
+	order: number;
+}
+
+export interface InstalledThemeEntry {
+	id: string;
+	name: string;
+	source: ThemeSourceInfo;
+	installedAt: string;
+	updatedAt: string;
+	userJsPrefs?: Record<string, UserJsPrefValue>;
+	targets: { chrome?: TargetBinding; content?: TargetBinding };
+}
+
+export interface ThemeMetaManifest {
+	version: 1;
+	customCounter: number;
+	themes: InstalledThemeEntry[];
+}
+
+export type ChromeDirState = "empty" | "managed" | "unmanaged";
+
+export interface ResolvedThemePayload {
+	name?: string;
+	source: ThemeSourceInfo;
+	stagingDir: string;
+	chromeEntry?: string;
+	contentEntry?: string;
+	userJsPrefs?: Record<string, UserJsPrefValue>;
+	warnings: string[];
+	cleanup: () => void;
+}
+
 export interface InstallCommandOptions {
+	source?: string;
+	css?: string;
+	target?: StyleTarget;
+	variant?: string;
 	profileName?: string;
-	merge?: boolean;
 	force?: boolean;
+}
+
+export interface PreviewCommandOptions {
+	source?: string;
+	css?: string;
+	target?: StyleTarget;
+	variant?: string;
+	binaryPath?: string;
+}
+
+export interface ListCommandOptions {
+	profileName?: string;
+	target?: StyleTarget;
+}
+
+export interface RemoveCommandOptions {
+	profileName?: string;
+	target?: StyleTarget;
+	force?: boolean;
+}
+
+export interface UpdateCommandOptions {
+	profileName?: string;
+	force?: boolean;
+}
+
+export interface ToggleCommandOptions {
+	profileName?: string;
+	target?: StyleTarget;
 }
 
 export interface McpCommandOptions {

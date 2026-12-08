@@ -1,20 +1,20 @@
 export * from "./types.js";
-export { FirefoxManager, firefoxManager } from "./firefox.js";
-export { compileCssFile, compileCssString } from "./processor.js";
+export { FirefoxManager, firefoxManager } from "./lib/firefox.js";
+export { compileCssFile, compileCssString } from "./lib/processor.js";
 export {
 	ROOT_USER_CHROME_ID,
 	ROOT_USER_CONTENT_ID,
 	StyleRegistry,
 	styleRegistry,
-} from "./registry.js";
+} from "./lib/registry.js";
 export {
 	getConfigDir,
 	listProfiles,
 	getProfileDir,
 	selectProfile,
 	type SelectProfileOptions,
-} from "./profiles.js";
-export { FileWatcher, fileWatcher } from "./watcher.js";
+} from "./lib/profiles.js";
+export { FileWatcher, fileWatcher } from "./lib/watcher.js";
 export { createCommand } from "./commands/create.js";
 export {
 	ATBC_ADDON_ID,
@@ -22,5 +22,19 @@ export {
 	installAtbcAddon,
 	startCommand,
 } from "./commands/start.js";
-export { installCommand } from "./commands/install.js";
+export { addCommand, installCommand } from "./commands/install.js";
+export {
+	listCommand,
+	removeCommand,
+	toggleCommand,
+	updateCommand,
+} from "./commands/manage.js";
+export {
+	preparePreviewProfileDir,
+	previewCommand,
+} from "./commands/preview.js";
+export { profilesCommand } from "./commands/profiles.js";
 export { startMcpServer } from "./commands/mcp.js";
+export { startTui } from "./tui/App.js";
+export * from "./theme-store.js";
+export * from "./theme-protocols.js";
