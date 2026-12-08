@@ -1,8 +1,8 @@
 {
 	"name": "firefox-css-theme",
-	"version": "0.3.5",
+	"version": "0.4.0",
 	"mcpName": "io.github.easonwong-de/firefox-css-theme",
-	"description": "Scaffolds, live-debugs, and installs Firefox CSS themes.",
+	"description": "Install, manage, and live-debug Firefox CSS themes.",
 	"homepage": "https://github.com/easonwong-de/Firefox-CSS-Theme#readme",
 	"bugs": {
 		"url": "https://github.com/easonwong-de/Firefox-CSS-Theme/issues"
@@ -35,15 +35,20 @@
 		"@modelcontextprotocol/sdk": "^1.32.1",
 		"chokidar": "^6.0.0",
 		"commander": "^15.0.0",
+		"ink": "^8.0.0",
 		"postcss": "^8.5.29",
 		"postcss-import": "^17.0.0",
+		"react": "^19.3.1",
 		"selenium-webdriver": "^4.51.0",
+		"tar": "^8.1.5",
+		"yaml": "^2.9.1",
 		"zod": "^4.6.6"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.4.3",
 		"@types/node": "^26.6.5",
 		"@types/postcss-import": "^14.0.3",
+		"@types/react": "^19.3.3",
 		"@types/selenium-webdriver": "^4.35.7",
 		"typescript": "^7.0.2"
 	}
