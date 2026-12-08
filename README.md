@@ -54,7 +54,7 @@ npx firefox-css-theme start
 
 Connect your MCP client to Firefox to inspect the browser UI, inject styles, and take screenshots.
 
-![MCP Usage Example - Customising Close Tab Button](../assets/image.jpg)
+![MCP Usage Example - Customising Close Tab Button](assets/image.jpg)
 
 Add the server to Claude Code or Codex:
 
