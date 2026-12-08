@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("Get Computed Styles", () => {
 	test("retrieves computed styles for element", async () => {

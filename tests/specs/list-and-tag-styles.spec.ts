@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("List Injected Styles and Style Registry", () => {
 	test("registers, lists, and deregisters chrome styles", async () => {

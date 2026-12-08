@@ -1,9 +1,6 @@
 import { Builder, By, type WebDriver } from "selenium-webdriver";
 import * as firefox from "selenium-webdriver/firefox.js";
 
-import { getProfileDir } from "./profiles.js";
-import { styleRegistry } from "./registry.js";
-import type {} from "./selenium-webdriver.d.ts";
 import type {
 	BrowserToolboxLauncherModule,
 	BrowserToolboxResult,
@@ -17,7 +14,10 @@ import type {
 	ToolbarCustomisationResult,
 	UiElementDetails,
 	UiNodeHierarchy,
-} from "./types.js";
+} from "../types.js";
+import { getProfileDir } from "./profiles.js";
+import { styleRegistry } from "./registry.js";
+import type {} from "./selenium-webdriver.d.ts";
 
 export class FirefoxManager {
 	private driver: WebDriver | null = null;
@@ -31,6 +31,7 @@ export class FirefoxManager {
 		profileName?: string,
 		headless?: boolean,
 		toolbox?: boolean,
+		profileDir?: string,
 	): Promise<void> {
 		if (this.driver) return;
 
@@ -56,9 +57,11 @@ export class FirefoxManager {
 			.setPreference("remote.allow-system-access", true);
 
 		if (binaryPath) options.setBinary(binaryPath);
-		if (profileName) {
-			const profileDir = getProfileDir(profileName);
+		if (profileDir) {
 			options.setProfile(profileDir);
+		} else if (profileName) {
+			const resolvedDir = getProfileDir(profileName);
+			options.setProfile(resolvedDir);
 		}
 
 		const service = new firefox.ServiceBuilder()

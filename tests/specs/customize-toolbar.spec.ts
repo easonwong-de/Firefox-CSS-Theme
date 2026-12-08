@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("Customise Toolbar Mode", () => {
 	test("enters and exits customisation mode", async () => {

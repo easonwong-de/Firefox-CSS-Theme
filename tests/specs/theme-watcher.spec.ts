@@ -3,10 +3,10 @@ import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
-import { firefoxManager } from "../../src/firefox.js";
-import { compileCssFile } from "../../src/processor.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
+import { compileCssFile } from "../../src/lib/processor.js";
+import { FileWatcher, type WatchedTarget } from "../../src/lib/watcher.js";
 import type { InjectedStyleDetails } from "../../src/types.js";
-import { FileWatcher, type WatchedTarget } from "../../src/watcher.js";
 
 describe("Theme Watcher Lifecycle", () => {
 	test("handles chrome and content stylesheets lifecycle", async () => {

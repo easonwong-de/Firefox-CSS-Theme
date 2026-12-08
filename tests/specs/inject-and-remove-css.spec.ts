@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("Inject and Remove Styles", () => {
 	test("injects, verifies, and removes userChrome style", async () => {

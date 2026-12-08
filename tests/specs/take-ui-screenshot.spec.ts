@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("Take UI Screenshot", () => {
 	test("captures full window screenshot as PNG base64", async () => {

@@ -3,12 +3,12 @@ import path from "node:path";
 
 import { log } from "@clack/prompts";
 
-import { firefoxManager } from "../firefox.js";
-import { compileCssFile } from "../processor.js";
-import { listProfiles, selectProfile } from "../profiles.js";
-import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../registry.js";
+import { firefoxManager } from "../lib/firefox.js";
+import { compileCssFile } from "../lib/processor.js";
+import { listProfiles, selectProfile } from "../lib/profiles.js";
+import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../lib/registry.js";
+import { fileWatcher, type WatchedTarget } from "../lib/watcher.js";
 import type { StartCommandOptions, StyleTarget } from "../types.js";
-import { fileWatcher, type WatchedTarget } from "../watcher.js";
 
 export const ATBC_ADDON_ID = "ATBC@EasonWong";
 export const ATBC_DOWNLOAD_URL =

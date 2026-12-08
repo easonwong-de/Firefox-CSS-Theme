@@ -2,7 +2,7 @@ import { afterAll, beforeAll, jest, spyOn } from "bun:test";
 
 import { log } from "@clack/prompts";
 
-import { firefoxManager } from "../src/firefox.js";
+import { firefoxManager } from "../src/lib/firefox.js";
 
 log.message = () => {};
 log.info = () => {};

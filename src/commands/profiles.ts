@@ -1,6 +1,6 @@
 import { log } from "@clack/prompts";
 
-import { listProfiles } from "../profiles.js";
+import { listProfiles } from "../lib/profiles.js";
 
 /** Executes the 'profiles' CLI command to list all detected Firefox profiles. */
 export async function profilesCommand(): Promise<void> {

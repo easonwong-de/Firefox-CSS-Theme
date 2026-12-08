@@ -5,7 +5,7 @@ import {
 	ATBC_DOWNLOAD_URL,
 	installAtbcAddon,
 } from "../../src/commands/start.js";
-import { firefoxManager } from "../../src/firefox.js";
+import { firefoxManager } from "../../src/lib/firefox.js";
 
 describe("Adaptive Tab Bar Colour Installation", () => {
 	afterAll(async () => {

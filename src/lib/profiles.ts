@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { cancel, isCancel, select } from "@clack/prompts";
 
-import type { ProfileInfo } from "./types.js";
+import type { ProfileInfo } from "../types.js";
 
 /**
  * Discovers the platform-specific directory where Firefox configuration and
@@ -129,9 +129,9 @@ export async function selectProfile(
 			]
 		: profiles;
 
-	if (availableProfiles.length === 0)
-		throw new Error("No Firefox profile detected.");
-	if (availableProfiles.length === 1) return availableProfiles[0].name;
+	const firstProfile = availableProfiles[0];
+	if (!firstProfile) throw new Error("No Firefox profile detected.");
+	if (availableProfiles.length === 1) return firstProfile.name;
 
 	if (!process.stdin.isTTY || !process.stdout.isTTY) {
 		if (options.includeTemp) return "temporary";
@@ -144,7 +144,7 @@ export async function selectProfile(
 	const initialValue = options.includeTemp
 		? "temporary"
 		: availableProfiles.find((profile) => profile.isDefault)?.name ||
-			availableProfiles[0].name;
+			firstProfile.name;
 
 	const selected = await select({
 		message: "Select a Firefox profile:",

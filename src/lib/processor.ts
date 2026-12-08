@@ -4,7 +4,7 @@ import path from "node:path";
 import postcss from "postcss";
 import postcssImport from "postcss-import";
 
-import type { CssCompilationResult } from "./types.js";
+import type { CssCompilationResult } from "../types.js";
 
 /** Compiles a CSS string using PostCSS and inlines @import dependencies. */
 export async function compileCssString(

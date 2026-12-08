@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { compileCssFile, compileCssString } from "../../src/processor.js";
+import { compileCssFile, compileCssString } from "../../src/lib/processor.js";
 
 describe("PostCSS Preprocessing and Import Inlining", () => {
 	test("compiles direct CSS string", async () => {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { StyleTarget } from "./types.js";
+import type { StyleTarget } from "../types.js";
 
 export const ROOT_USER_CHROME_ID = "root:userChrome";
 export const ROOT_USER_CONTENT_ID = "root:userContent";
