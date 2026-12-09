@@ -1,16 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
-import { getProfileDir, listProfiles } from "../../src/lib/profiles.js";
+import { cli, createProfile, runCli, withWorkspace } from "../utils.js";
 
-describe("Firefox Profile Discovery and Name Resolution", () => {
-	test("detects installed profiles and resolves profile directory", () => {
-		const profiles = listProfiles();
-		expect(Array.isArray(profiles)).toBe(true);
-
-		if (profiles.length > 0) {
-			const firstProfile = profiles[0];
-			const resolvedPath = getProfileDir(firstProfile.name);
-			expect(resolvedPath).toBe(firstProfile.path);
-		}
+test("CLI discovers profiles and rejects unknown names", () => {
+	withWorkspace((cwd) => {
+		createProfile(cwd);
+		expect(cli(cwd, "profiles")).toContain("Test (default)");
+		const result = runCli(cwd, "list", "--profile", "Missing");
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('Profile "Missing" not found');
 	});
 });
