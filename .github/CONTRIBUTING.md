@@ -2,7 +2,7 @@
 
 Thanks for helping improve `firefox-css-theme`.
 
-## Setup
+## Development Setup
 
 Prerequisites:
 
@@ -19,11 +19,16 @@ bun install
 ## Commands
 
 ```bash
-bun run build                  # Compile TypeScript to dist/
-bun run format                 # Format files with bun fmt
-bun test                       # Run tests (launches headless Firefox)
-bun run build && node dist/cli.js   # Run the local CLI/TUI build
+bun run build                  # Compile to dist/
+bun run format                 # Format files
+bun test                       # Run tests
+bun start                      # Run the local build
 ```
+
+## Workflows
+
+- [`Test`](workflows/test.yml): build and test the package.
+- [`Publish Package`](workflows/publish.yml): bump version and publish the package.
 
 ## Project Layout
 

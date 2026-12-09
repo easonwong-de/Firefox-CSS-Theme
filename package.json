@@ -27,7 +27,7 @@
 		"build": "tsc",
 		"format": "bun fmt",
 		"prepublishOnly": "bun run build",
-		"start": "bun dist/cli.js start",
+		"start": "node dist/cli.js",
 		"test": "bun test"
 	},
 	"dependencies": {
