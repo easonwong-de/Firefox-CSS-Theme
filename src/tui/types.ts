@@ -1,22 +1,31 @@
-import type { StyleTarget } from "../types.js";
-
-export type ScreenState =
+type Screen =
 	| { name: "profile-select" }
 	| { name: "unmanaged-prompt" }
+	| { name: "confirm-erase" }
 	| { name: "list" }
-	| { name: "detail"; themeId: string }
 	| { name: "confirm-remove"; themeId: string }
-	| { name: "wizard"; mode: "install" | "add" }
-	| { name: "wizard-textarea"; mode: "install" | "add" }
-	| { name: "wizard-target"; mode: "install" | "add"; css: string }
-	| {
-			name: "wizard-confirm-replace";
-			source?: string;
-			css?: string;
-			target?: StyleTarget;
-	  };
+	| { name: "wizard-input" }
+	| { name: "wizard-target" }
+	| { name: "wizard-css" }
+	| { name: "wizard-install-options" }
+	| { name: "wizard-confirm-replace" };
+
+export type ScreenState = Screen | { name: "help"; from: Screen };
+
+export type OverviewFocus = "themes" | "install" | "preview" | "update";
 
 export interface KeyHintItem {
-	key: string;
+	key: string | string[];
 	label: string;
+	shortLabel?: string;
+	optional?: boolean;
+}
+
+export type InstallScreenName = Extract<Screen["name"], `wizard-${string}`>;
+export type Navigate = (screen: ScreenState) => void;
+
+export function isInstallScreen(
+	name: ScreenState["name"],
+): name is InstallScreenName {
+	return name.startsWith("wizard-");
 }

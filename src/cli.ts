@@ -62,7 +62,7 @@ program
 			program.outputHelp();
 			return;
 		}
-		await startTui();
+		await startTui(pkgJson.version);
 	});
 
 program
