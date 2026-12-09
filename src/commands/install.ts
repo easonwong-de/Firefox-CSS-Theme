@@ -15,10 +15,8 @@ import { resolveThemeInput } from "../theme-protocols.js";
 import {
 	adoptUnmanagedChrome,
 	applyThemePayload,
-	eraseChromeDir,
 	getChromeDir,
 	inspectChromeDir,
-	readMetaManifest,
 } from "../theme-store.js";
 import type { InstallCommandOptions } from "../types.js";
 
@@ -48,97 +46,67 @@ export async function resolveTargetProfile(
 	return { profileName: profileName, profileDir: getProfileDir(profileName) };
 }
 
-async function prepareChromeForInstallOrAdd(
-	profileDir: string,
+async function confirmExistingFiles(
 	profileName: string,
-	mode: "install" | "add",
-	force: boolean | undefined,
+	append: boolean,
 	isInteractive: boolean,
 ): Promise<boolean> {
-	const { state } = inspectChromeDir(profileDir);
-	const chromeDir = getChromeDir(profileDir);
-
-	if (mode === "install") {
-		const hasContent =
-			state !== "empty" ||
-			(existsSync(chromeDir) && readdirSync(chromeDir).length > 0);
-		if (!hasContent || force) return true;
-
-		if (!isInteractive) {
-			log.warn(
-				`Existing theme files found in profile "${profileName}". Use --force to proceed without warning.`,
-			);
-			return false;
-		}
-
-		const shouldProceed = await confirm({
-			message: `Existing theme files will be overwritten in profile "${profileName}". Proceed?`,
-			initialValue: false,
-		});
-		if (isCancel(shouldProceed) || !shouldProceed) {
-			cancel("Operation cancelled.");
-			process.exit(130);
-		}
-		return true;
-	}
-
-	if (state !== "unmanaged") return true;
-
-	if (force) {
-		adoptUnmanagedChrome(profileDir);
-		log.info('Saved existing chrome files as "custom theme 0".');
-		return true;
-	}
-
 	if (!isInteractive) {
 		log.warn(
-			`Unmanaged theme files found in profile "${profileName}". Use --force to save them as "custom theme 0" before adding.`,
+			append
+				? `Unmanaged theme files found in profile "${profileName}". Use --force to keep them as "custom theme 0" before installing.`
+				: `Existing theme files found in profile "${profileName}". Use --force to replace them.`,
 		);
 		return false;
 	}
 
-	const choice = await select({
-		message: `Unmanaged theme files found in "${profileName}". How would you like to handle them?`,
-		options: [
-			{ value: "save", label: 'Save existing theme as "custom theme 0"' },
-			{ value: "erase", label: "Erase existing theme files" },
-		],
+	const shouldProceed = await confirm({
+		message: append
+			? `Keep the unmanaged files in "${profileName}" as "custom theme 0" and install alongside them?`
+			: `Replace existing theme files in profile "${profileName}"?`,
+		initialValue: false,
 	});
-	if (isCancel(choice)) {
+	if (isCancel(shouldProceed) || !shouldProceed) {
 		cancel("Operation cancelled.");
 		process.exit(130);
-	}
-
-	if (choice === "save") {
-		adoptUnmanagedChrome(profileDir);
-		log.info('Saved existing chrome files as "custom theme 0".');
-	} else {
-		eraseChromeDir(profileDir);
-		log.info("Erased existing chrome files.");
 	}
 	return true;
 }
 
-async function runInstallOrAdd(
-	mode: "install" | "add",
+/**
+ * Installs a theme into a Firefox profile, optionally preserving existing
+ * themes.
+ */
+export async function installCommand(
 	options: InstallCommandOptions = {},
 ): Promise<void> {
+	const append = Boolean(options.append);
 	const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
-	if (isInteractive) intro(`firefox-css-theme ${mode}`);
+	if (isInteractive)
+		intro(
+			append
+				? "firefox-css-theme install --append"
+				: "firefox-css-theme install",
+		);
 
 	const { profileName, profileDir } = await resolveTargetProfile(
 		options.profileName,
 		isInteractive,
 	);
 
-	const canProceed = await prepareChromeForInstallOrAdd(
-		profileDir,
-		profileName,
-		mode,
-		options.force,
-		isInteractive,
-	);
-	if (!canProceed) return;
+	const { state } = inspectChromeDir(profileDir);
+	const chromeDir = getChromeDir(profileDir);
+	const needsConfirmation = append
+		? state === "unmanaged"
+		: state !== "empty" ||
+			(existsSync(chromeDir) && readdirSync(chromeDir).length > 0);
+	if (
+		needsConfirmation &&
+		!options.force &&
+		!(await confirmExistingFiles(profileName, append, isInteractive))
+	) {
+		return;
+	}
 
 	const payload = await resolveThemeInput({
 		source: options.source,
@@ -161,7 +129,21 @@ async function runInstallOrAdd(
 	});
 
 	try {
-		const { entry } = applyThemePayload(profileDir, payload, mode);
+		if (append && inspectChromeDir(profileDir).state === "unmanaged") {
+			if (state !== "unmanaged") {
+				throw new Error(
+					"Unmanaged theme files appeared during installation. Reopen the profile and try again.",
+				);
+			}
+			adoptUnmanagedChrome(profileDir);
+			log.info('Saved existing chrome files as "custom theme 0".');
+		}
+
+		const { entry, manifest } = applyThemePayload(
+			profileDir,
+			payload,
+			append ? "add" : "install",
+		);
 		for (const warning of payload.warnings) {
 			log.warn(warning);
 		}
@@ -172,36 +154,17 @@ async function runInstallOrAdd(
 			.filter(Boolean)
 			.join(" & ");
 
-		const verb = mode === "install" ? "Installed" : "Added";
+		const result = `Installed "${entry.name}" (${appliedTargets}) into profile "${profileName}".`;
 		if (isInteractive) {
-			outro(
-				`${verb} "${entry.name}" (${appliedTargets}) into profile "${profileName}".`,
-			);
+			outro(result);
 		} else {
-			log.success(
-				`${verb} "${entry.name}" (${appliedTargets}) into profile "${profileName}".`,
-			);
+			log.success(result);
 		}
+		if (append)
+			log.info(
+				`Total themes tracked in profile: ${manifest.themes.length}`,
+			);
 	} finally {
 		payload.cleanup();
 	}
-
-	if (mode === "add") {
-		const manifest = readMetaManifest(profileDir);
-		log.info(`Total themes tracked in profile: ${manifest.themes.length}`);
-	}
-}
-
-/** Replaces active profile stylesheets with the specified theme source. */
-export async function installCommand(
-	options: InstallCommandOptions = {},
-): Promise<void> {
-	await runInstallOrAdd("install", options);
-}
-
-/** Appends a theme on top of already installed themes in a Firefox profile. */
-export async function addCommand(
-	options: InstallCommandOptions = {},
-): Promise<void> {
-	await runInstallOrAdd("add", options);
 }

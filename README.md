@@ -24,14 +24,15 @@ Or install a theme directly from the command line:
 npx firefox-css-theme install                                  # Install from current directory
 npx firefox-css-theme install owner/repo                       # Install from GitHub
 npx firefox-css-theme install ./path/to/theme                  # Install from local path
-npx firefox-css-theme install https://gist.github.com/owner/id # Install from GitHub Gist
+npx firefox-css-theme install https://gist.github.com/owner/id # Install from a URL
 npx firefox-css-theme install --css "#TabsToolbar { ... }"     # Install from CSS string
 ```
+
+Use `npx firefox-css-theme install --append <source>` to install alongside existing themes.
 
 For individual tasks, run a command directly:
 
 ```bash
-npx firefox-css-theme add owner/patch    # Apply a patch on top of installed themes
 npx firefox-css-theme preview owner/repo # Preview a theme in a temporary profile
 npx firefox-css-theme update             # Update all remote themes
 npx firefox-css-theme list               # List installed themes
@@ -87,7 +88,6 @@ Run `npx firefox-css-theme <command> --help` for options.
 | ------------------------------------ | --------------------------------------------------- |
 | `firefox-css-theme`                  | Open the interactive theme manager TUI              |
 | `firefox-css-theme install [source]` | Install a theme into a profile (replaces existing)  |
-| `firefox-css-theme add [source]`     | Apply a patch on top of installed themes            |
 | `firefox-css-theme preview [source]` | Preview a theme in a temporary Firefox profile      |
 | `firefox-css-theme list`             | List installed themes in a profile                  |
 | `firefox-css-theme remove [theme]`   | Remove an installed theme by number, name, or ID    |

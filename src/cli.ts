@@ -7,7 +7,7 @@ import { log } from "@clack/prompts";
 import { Command } from "commander";
 
 import { createCommand } from "./commands/create.js";
-import { addCommand, installCommand } from "./commands/install.js";
+import { installCommand } from "./commands/install.js";
 import {
 	listCommand,
 	removeCommand,
@@ -51,34 +51,6 @@ function registerThemeInputOptions(cmd: Command): Command {
 		.option("--chrome", "Target userChrome.css for inline CSS")
 		.option("--content", "Target userContent.css for inline CSS")
 		.option("--variant <name>", "Variant name for ffcss.yaml themes");
-}
-
-function registerThemeSourceOptions(cmd: Command): Command {
-	return registerThemeInputOptions(cmd)
-		.option("-p, --profile <name>", "Firefox profile name")
-		.option("-f, --force", "Proceed without warning");
-}
-
-function toInstallOptions(
-	source: string | undefined,
-	options: {
-		profile?: string;
-		css?: string;
-		target?: StyleTarget;
-		chrome?: boolean;
-		content?: boolean;
-		variant?: string;
-		force?: boolean;
-	},
-): InstallCommandOptions {
-	return {
-		source: source,
-		profileName: options.profile,
-		css: options.css,
-		target: resolveCliTarget(options),
-		variant: options.variant,
-		force: options.force,
-	};
 }
 
 program
@@ -147,23 +119,36 @@ program
 		},
 	);
 
-registerThemeSourceOptions(
+registerThemeInputOptions(
 	program
 		.command("install")
 		.description(
 			"Install a theme into a Firefox profile (replaces existing)",
 		),
-).action(async (source: string | undefined, options) => {
-	await installCommand(toInstallOptions(source, options));
-});
-
-registerThemeSourceOptions(
-	program
-		.command("add")
-		.description("Apply a patch on top of installed profile themes"),
-).action(async (source: string | undefined, options) => {
-	await addCommand(toInstallOptions(source, options));
-});
+)
+	.option("-p, --profile <name>", "Firefox profile name")
+	.option("-f, --force", "Proceed without warning")
+	.option("--append", "Install alongside existing themes")
+	.action(
+		async (
+			source: string | undefined,
+			options: InstallCommandOptions & {
+				profile?: string;
+				chrome?: boolean;
+				content?: boolean;
+			},
+		) => {
+			await installCommand({
+				source: source,
+				profileName: options.profile,
+				css: options.css,
+				target: resolveCliTarget(options),
+				variant: options.variant,
+				force: options.force,
+				append: options.append,
+			});
+		},
+	);
 
 registerThemeInputOptions(
 	program

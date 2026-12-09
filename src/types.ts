@@ -155,6 +155,7 @@ export interface InstallCommandOptions {
 	variant?: string;
 	profileName?: string;
 	force?: boolean;
+	append?: boolean;
 }
 
 export interface PreviewCommandOptions {

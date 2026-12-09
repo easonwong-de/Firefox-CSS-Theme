@@ -22,7 +22,7 @@ export {
 	installAtbcAddon,
 	startCommand,
 } from "./commands/start.js";
-export { addCommand, installCommand } from "./commands/install.js";
+export { installCommand } from "./commands/install.js";
 export {
 	listCommand,
 	removeCommand,
