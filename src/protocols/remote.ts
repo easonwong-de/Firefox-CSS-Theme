@@ -30,9 +30,15 @@ import {
 	resolveInlineCssPayload,
 } from "./resolve.js";
 
+function normaliseRemoteDate(value?: string | null): string | undefined {
+	if (!value) return undefined;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 async function fetchGitHubRepoMetadata(
 	spec: GitHubSpec,
-): Promise<{ ref: string; commit?: string }> {
+): Promise<{ ref: string; commit?: string; remoteUpdatedAt?: string }> {
 	const headers = { "User-Agent": "firefox-css-theme" };
 	let resolvedRef = spec.ref;
 
@@ -55,20 +61,31 @@ async function fetchGitHubRepoMetadata(
 
 	const refToQuery = resolvedRef || "HEAD";
 	let commit: string | undefined;
+	let remoteUpdatedAt: string | undefined;
 	try {
 		const commitRes = await fetch(
 			`https://api.github.com/repos/${spec.owner}/${spec.repo}/commits/${encodeURIComponent(refToQuery)}`,
 			{ headers: headers },
 		);
 		if (commitRes.ok) {
-			const commitJson = (await commitRes.json()) as { sha?: string };
+			const commitJson = (await commitRes.json()) as {
+				sha?: string;
+				commit?: { committer?: { date?: string } };
+			};
 			commit = commitJson.sha;
+			remoteUpdatedAt = normaliseRemoteDate(
+				commitJson.commit?.committer?.date,
+			);
 		}
 	} catch {
 		commit = undefined;
 	}
 
-	return { ref: resolvedRef || "HEAD", commit: commit };
+	return {
+		ref: resolvedRef || "HEAD",
+		commit: commit,
+		remoteUpdatedAt: remoteUpdatedAt,
+	};
 }
 
 /** Downloads a GitHub repository tarball and resolves its theme payload. */
@@ -76,8 +93,9 @@ export async function resolveRemoteGitHubTheme(
 	spec: GitHubSpec,
 	options: ResolveThemeOptions = {},
 ): Promise<ResolvedThemePayload> {
-	const { ref, commit } = await fetchGitHubRepoMetadata(spec);
-	const archiveRef = spec.ref || (ref !== "HEAD" ? ref : "HEAD");
+	const { ref, commit, remoteUpdatedAt } =
+		await fetchGitHubRepoMetadata(spec);
+	const archiveRef = commit ?? ref;
 	const tarballUrl = `https://codeload.github.com/${spec.owner}/${spec.repo}/tar.gz/${encodeURIComponent(archiveRef)}`;
 
 	const response = await fetch(tarballUrl, {
@@ -104,6 +122,7 @@ export async function resolveRemoteGitHubTheme(
 			repoUrl: `https://github.com/${spec.owner}/${spec.repo}`,
 			ref: spec.ref || (ref !== "HEAD" ? ref : undefined),
 			commit: commit,
+			remoteUpdatedAt: remoteUpdatedAt,
 		});
 	} finally {
 		rmSync(workDir, { recursive: true, force: true });
@@ -121,14 +140,15 @@ export async function resolveRemoteGistTheme(
 	);
 	if (!response.ok) {
 		throw new Error(
-			`Failed to fetch Gist ${spec.gistId} (${response.status} ${response.statusText}).`,
+			`Failed to fetch theme source (${response.status} ${response.statusText}).`,
 		);
 	}
 
 	const gistJson = (await response.json()) as {
 		html_url?: string;
+		updated_at?: string;
 		owner?: { login?: string };
-		history?: Array<{ version?: string }>;
+		history?: Array<{ version?: string; committed_at?: string }>;
 		files?: Record<string, { filename?: string; content?: string }>;
 	};
 
@@ -177,6 +197,9 @@ export async function resolveRemoteGistTheme(
 			repoUrl:
 				gistJson.html_url || `https://gist.github.com/${displayRepo}`,
 			commit: gistJson.history?.[0]?.version,
+			remoteUpdatedAt: normaliseRemoteDate(
+				gistJson.history?.[0]?.committed_at ?? gistJson.updated_at,
+			),
 		});
 	} finally {
 		rmSync(workDir, { recursive: true, force: true });
@@ -220,6 +243,9 @@ export async function resolveRemoteUrlTheme(
 			protocol: "raw",
 			repo: label,
 			repoUrl: rawUrl,
+			remoteUpdatedAt: normaliseRemoteDate(
+				response.headers.get("last-modified"),
+			),
 		},
 		stagingDir: stagingDir,
 		chromeEntry: target === "chrome" ? entryFile : undefined,

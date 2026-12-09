@@ -106,6 +106,8 @@ export interface ThemeSourceInfo {
 	repoUrl?: string;
 	ref?: string;
 	commit?: string;
+	remoteUpdatedAt?: string;
+	targetSelection?: "fixed" | "shared";
 	variant?: string;
 	localPath?: string;
 	packageName?: string;

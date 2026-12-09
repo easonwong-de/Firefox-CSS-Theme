@@ -35,6 +35,8 @@ const themeSourceSchema = z.object({
 	repoUrl: z.string().optional(),
 	ref: z.string().optional(),
 	commit: z.string().optional(),
+	remoteUpdatedAt: z.string().optional(),
+	targetSelection: z.enum(["fixed", "shared"]).optional(),
 	variant: z.string().optional(),
 	localPath: z.string().optional(),
 	packageName: z.string().optional(),

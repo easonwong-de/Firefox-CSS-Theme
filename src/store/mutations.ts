@@ -212,12 +212,33 @@ export function replaceThemePayloadInPlace(
 	const entry = manifest.themes.find((item) => item.id === themeId);
 	if (!entry) throw new Error(`Theme "${themeId}" not found.`);
 
+	const selection = entry.source.targetSelection;
+	const sharedEntry =
+		selection === "shared"
+			? (payload.chromeEntry ?? payload.contentEntry)
+			: undefined;
+	const chromeEntry =
+		!selection || entry.targets.chrome
+			? (sharedEntry ?? payload.chromeEntry)
+			: undefined;
+	const contentEntry =
+		!selection || entry.targets.content
+			? (sharedEntry ?? payload.contentEntry)
+			: undefined;
+	if (!chromeEntry && !contentEntry) {
+		throw new Error(
+			"The updated source no longer provides CSS for the selected targets.",
+		);
+	}
+
 	const destDir = path.join(getThemesStorageDir(profileDir), themeId);
 	if (existsSync(destDir)) rmSync(destDir, { recursive: true, force: true });
 	mkdirSync(destDir, { recursive: true });
 	cpSync(payload.stagingDir, destDir, { recursive: true });
 
-	entry.source = payload.source;
+	entry.source = selection
+		? { ...payload.source, targetSelection: selection }
+		: payload.source;
 	entry.updatedAt = new Date().toISOString();
 	entry.userJsPrefs = payload.userJsPrefs;
 
@@ -240,8 +261,8 @@ export function replaceThemePayloadInPlace(
 		}
 	};
 
-	updateTargetBinding("chrome", payload.chromeEntry);
-	updateTargetBinding("content", payload.contentEntry);
+	updateTargetBinding("chrome", chromeEntry);
+	updateTargetBinding("content", contentEntry);
 
 	writeMetaManifest(profileDir, manifest);
 	regenerateRootStylesheets(profileDir, manifest);
