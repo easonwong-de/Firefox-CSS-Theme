@@ -19,90 +19,70 @@ export class FileWatcher {
 	private targets: Set<WatchedTarget> = new Set();
 	private timers: Map<WatchedTarget, NodeJS.Timeout> = new Map();
 
-	/** Registers a target with its file paths to be watched for changes. */
-	public addTarget(target: WatchedTarget): void {
-		this.targets.add(target);
+	private getWatchedPaths(): Set<string> {
+		return new Set(
+			[...this.targets].flatMap(({ filePaths }) =>
+				filePaths.map((filePath) => path.resolve(filePath)),
+			),
+		);
+	}
 
-		if (this.fileSystemWatcher) {
-			for (const filePath of target.filePaths) {
-				this.fileSystemWatcher.add(
-					path.resolve(process.cwd(), filePath),
-				);
-			}
+	private updateWatches(change: () => void): void {
+		const watcher = this.fileSystemWatcher;
+		const previousPaths = watcher
+			? this.getWatchedPaths()
+			: new Set<string>();
+		change();
+		if (!watcher) return;
+
+		const nextPaths = this.getWatchedPaths();
+		for (const filePath of previousPaths) {
+			if (!nextPaths.has(filePath)) watcher.unwatch(filePath);
+		}
+		for (const filePath of nextPaths) {
+			if (!previousPaths.has(filePath)) watcher.add(filePath);
 		}
 	}
 
-	/** Updates the list of file paths watched for a registered target. */
+	/** Registers a target with its file paths to be watched for changes. */
+	public addTarget(target: WatchedTarget): void {
+		this.updateWatches(() => this.targets.add(target));
+	}
+
+	/**
+	 * Updates the file paths of a target, retaining paths shared by other
+	 * targets.
+	 */
 	public updateFilePaths(
 		target: WatchedTarget,
 		nextFilePaths: string[],
 	): void {
-		const previousFullPaths = target.filePaths.map((filePath) =>
-			path.resolve(process.cwd(), filePath),
-		);
-		const nextFullPaths = nextFilePaths.map((filePath) =>
-			path.resolve(process.cwd(), filePath),
-		);
-
-		target.filePaths = nextFilePaths;
-
-		if (this.fileSystemWatcher) {
-			for (const previousPath of previousFullPaths) {
-				if (!nextFullPaths.includes(previousPath)) {
-					this.fileSystemWatcher.unwatch(previousPath);
-				}
-			}
-			for (const nextPath of nextFullPaths) {
-				if (!previousFullPaths.includes(nextPath)) {
-					this.fileSystemWatcher.add(nextPath);
-				}
-			}
-		}
+		this.updateWatches(() => {
+			target.filePaths = nextFilePaths;
+		});
 	}
 
-	/** Removes a target from the active watch list. */
+	/** Removes a target and cancels any pending callback for it. */
 	public removeTarget(target: WatchedTarget): void {
-		this.targets.delete(target);
+		this.updateWatches(() => this.targets.delete(target));
 
-		const debounceTimer = this.timers.get(target);
-		if (debounceTimer) {
-			clearTimeout(debounceTimer);
-			this.timers.delete(target);
-		}
-
-		if (this.fileSystemWatcher) {
-			for (const filePath of target.filePaths) {
-				this.fileSystemWatcher.unwatch(
-					path.resolve(process.cwd(), filePath),
-				);
-			}
-		}
+		const timer = this.timers.get(target);
+		if (timer) clearTimeout(timer);
+		this.timers.delete(target);
 	}
 
-	/**
-	 * Initialises the file watcher and begins monitoring all registered target
-	 * file paths.
-	 */
+	/** Starts monitoring the registered target paths. */
 	public async start(): Promise<void> {
 		if (this.fileSystemWatcher) return;
 
-		const targetPaths = Array.from(
-			new Set(
-				Array.from(this.targets).flatMap((target) =>
-					target.filePaths.map((filePath) =>
-						path.resolve(process.cwd(), filePath),
-					),
-				),
-			),
-		);
-
-		this.fileSystemWatcher = watch(targetPaths, {
+		const watcher = watch([...this.getWatchedPaths()], {
 			awaitWriteFinish: { pollInterval: 50, stabilityThreshold: 100 },
 			ignoreInitial: true,
 			persistent: true,
 		});
 
-		this.fileSystemWatcher.on("change", (changedFilePath) => {
+		this.fileSystemWatcher = watcher;
+		watcher.on("change", (changedFilePath) => {
 			this.handleFileChange("change", changedFilePath);
 		});
 
@@ -115,7 +95,7 @@ export class FileWatcher {
 		});
 
 		await new Promise<void>((resolve) => {
-			this.fileSystemWatcher!.on("ready", () => resolve());
+			watcher.once("ready", resolve);
 		});
 	}
 
@@ -137,12 +117,11 @@ export class FileWatcher {
 		eventType: WatchEventType,
 		changedFilePath: string,
 	): void {
-		const fullChangedPath = path.resolve(process.cwd(), changedFilePath);
+		const fullChangedPath = path.resolve(changedFilePath);
 
 		for (const target of this.targets) {
 			const isMatch = target.filePaths.some(
-				(filePath) =>
-					path.resolve(process.cwd(), filePath) === fullChangedPath,
+				(filePath) => path.resolve(filePath) === fullChangedPath,
 			);
 
 			if (isMatch) {
