@@ -4,7 +4,7 @@ import path from "node:path";
 import { log } from "@clack/prompts";
 
 import { firefoxManager } from "../lib/firefox.js";
-import { compileCssFile } from "../lib/processor.js";
+import { compileCssFile } from "../lib/stylesheets.js";
 import { listProfiles, selectProfile } from "../lib/profiles.js";
 import { canPrompt } from "../lib/prompts.js";
 import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../lib/registry.js";

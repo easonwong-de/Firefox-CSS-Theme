@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 import { firefoxManager } from "../lib/firefox.js";
-import { compileCssString } from "../lib/processor.js";
+import { compileCssString } from "../lib/stylesheets.js";
 import type { McpCommandOptions } from "../types.js";
 
 /** Creates and starts the Model Context Protocol (MCP) server over standard I/O. */

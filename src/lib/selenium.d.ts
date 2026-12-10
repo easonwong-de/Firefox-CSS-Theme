@@ -1,3 +1,9 @@
+/**
+ * Adds Firefox-specific context switching to Selenium's WebDriver types.
+ *
+ * @module
+ */
+
 import "selenium-webdriver";
 
 declare module "selenium-webdriver" {

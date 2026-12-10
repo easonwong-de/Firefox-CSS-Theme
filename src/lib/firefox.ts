@@ -1,3 +1,10 @@
+/**
+ * Controls Firefox through WebDriver for browser UI inspection and live CSS
+ * editing.
+ *
+ * @module
+ */
+
 import { Builder, By, type WebDriver } from "selenium-webdriver";
 import * as firefox from "selenium-webdriver/firefox.js";
 
@@ -17,7 +24,7 @@ import type {
 } from "../types.js";
 import { getProfileDir } from "./profiles.js";
 import { styleRegistry } from "./registry.js";
-import type {} from "./selenium-webdriver.d.ts";
+import type {} from "./selenium.d.ts";
 
 export class FirefoxManager {
 	private driver: WebDriver | null = null;
@@ -356,7 +363,7 @@ export class FirefoxManager {
 		return this.customiseToolbar(action);
 	}
 
-	/** Injects a userChrome stylesheet into the browser UI document tree. */
+	/** Injects userChrome CSS into the browser UI document tree. */
 	public async injectChromeStyle(
 		css: string,
 		id: string = "mcp-injected-style",
@@ -386,8 +393,8 @@ export class FirefoxManager {
 	}
 
 	/**
-	 * Registers and injects a userContent stylesheet via the Firefox Style
-	 * Sheet Service.
+	 * Registers and injects userContent CSS via the Firefox Style Sheet
+	 * Service.
 	 */
 	public async injectContentStyle(
 		css: string,
@@ -437,7 +444,7 @@ export class FirefoxManager {
 		return result;
 	}
 
-	/** Removes an injected userChrome stylesheet by its element identifier. */
+	/** Removes injected userChrome CSS by its element identifier. */
 	public async removeChromeStyle(id: string): Promise<StyleRemovalResult> {
 		await this.ensureChromeContext();
 
@@ -458,8 +465,8 @@ export class FirefoxManager {
 	}
 
 	/**
-	 * Unregisters an injected userContent stylesheet from the Firefox Style
-	 * Sheet Service.
+	 * Unregisters injected userContent CSS from the Firefox Style Sheet
+	 * Service.
 	 */
 	public async removeContentStyle(id: string): Promise<StyleRemovalResult> {
 		await this.ensureChromeContext();
@@ -518,7 +525,7 @@ export class FirefoxManager {
 		}));
 	}
 
-	/** Lists all active userContent stylesheets registered in memory. */
+	/** Lists the active userContent CSS registered in memory. */
 	public async listContentStyles(): Promise<InjectedStyleDetails[]> {
 		await this.ensureChromeContext();
 

@@ -1,3 +1,9 @@
+/**
+ * Tracks stylesheets injected into a running Firefox instance.
+ *
+ * @module
+ */
+
 import { createHash } from "node:crypto";
 
 import type { StyleTarget } from "../types.js";

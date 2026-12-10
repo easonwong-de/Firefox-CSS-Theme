@@ -1,6 +1,6 @@
 export * from "./types.js";
 export { FirefoxManager, firefoxManager } from "./lib/firefox.js";
-export { compileCssFile, compileCssString } from "./lib/processor.js";
+export { compileCssFile, compileCssString } from "./lib/stylesheets.js";
 export {
 	ROOT_USER_CHROME_ID,
 	ROOT_USER_CONTENT_ID,

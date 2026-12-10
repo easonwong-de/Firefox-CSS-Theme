@@ -11,7 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-import { compileCssFile } from "../lib/processor.js";
+import { compileCssFile } from "../lib/stylesheets.js";
 import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
 import type {
 	ResolvedThemePayload,

@@ -1,3 +1,10 @@
+/**
+ * Watches shared stylesheet dependencies and debounces notifications for each
+ * target.
+ *
+ * @module
+ */
+
 import path from "node:path";
 
 import { type FSWatcher, watch } from "chokidar";
@@ -19,6 +26,7 @@ export class FileWatcher {
 	private targets: Set<WatchedTarget> = new Set();
 	private timers: Map<WatchedTarget, NodeJS.Timeout> = new Map();
 
+	/** Collects the distinct absolute paths required by all registered targets. */
 	private getWatchedPaths(): Set<string> {
 		return new Set(
 			[...this.targets].flatMap(({ filePaths }) =>
@@ -27,6 +35,7 @@ export class FileWatcher {
 		);
 	}
 
+	/** Updates only the filesystem paths added or removed by a target change. */
 	private updateWatches(change: () => void): void {
 		const watcher = this.fileSystemWatcher;
 		const previousPaths = watcher
