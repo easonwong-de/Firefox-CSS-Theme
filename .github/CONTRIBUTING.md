@@ -36,10 +36,8 @@ bun start                      # Run the local build
 .
 ├── src/
 │   ├── cli.ts                 # CLI entry point
-│   ├── lib/                   # Core utilities (firefox, processor, profiles, registry, watcher)
-│   ├── store/                 # chrome/firefox-css-theme.json and @import management
-│   ├── protocols/             # GitHub, ffcss.yaml, chrome/, package.json, and inline CSS resolution
-│   ├── commands/              # CLI commands (create, start, install, preview, management, profiles, MCP)
+│   ├── lib/                   # Firefox utilities, theme sources, bundles and profile storage
+│   ├── commands/              # One implementation file per CLI command
 │   └── tui/                   # React TUI
 ├── templates/                 # Starter files for `create`
 └── tests/specs/               # CLI and MCP tests
