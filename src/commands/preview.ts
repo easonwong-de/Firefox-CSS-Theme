@@ -1,46 +1,48 @@
-import { log } from "@clack/prompts";
-
 import { resolveCommandTheme } from "../lib/input.js";
+import { note, warn } from "../lib/output.js";
 import {
-	createPreviewProfile,
 	preparePreviewProfileDir,
+	prepareThemePreviewDir,
 	runPreview,
 } from "../lib/preview.js";
 import { resolveTargetProfile } from "../lib/profiles.js";
-import { applyThemePayload } from "../lib/store.js";
 import type { PreviewCommandOptions } from "../types.js";
 
 export { preparePreviewProfileDir } from "../lib/preview.js";
 
 /**
- * Previews a theme source or, by default, copies the default Firefox profile's
- * setup into a temporary profile.
+ * Previews a theme source in a clean temporary profile, or appended to a
+ * profile's setup when a profile is given. Without a theme source, previews the
+ * profile's setup.
  */
 export async function previewCommand(
 	options: PreviewCommandOptions = {},
 ): Promise<void> {
 	const hasThemeInput =
 		options.source !== undefined || options.css !== undefined;
-	const previewSetup = options.setup || !hasThemeInput;
 	let label: string;
 	let profileDir: string;
-	if (previewSetup) {
-		if (hasThemeInput) {
-			throw new Error(
-				"Choose either a profile setup or a theme source to preview.",
-			);
-		}
-		const profile = await resolveTargetProfile(options.profileName);
-		profileDir = preparePreviewProfileDir(profile.path);
-		label = profile.name;
+	if (!hasThemeInput) {
+		const profile = await resolveTargetProfile(options.profile);
+		profileDir = preparePreviewProfileDir(profile.path, options.unmanaged);
+		label = `"${profile.name}"`;
 	} else {
+		const profile =
+			options.profile === undefined
+				? undefined
+				: await resolveTargetProfile(options.profile);
 		const payload = await resolveCommandTheme(options);
-		label = "theme";
 		try {
-			profileDir = createPreviewProfile((dir) => {
-				label = applyThemePayload(dir, payload, "install").entry.name;
-				for (const warning of payload.warnings) log.warn(warning);
-			});
+			const prepared = prepareThemePreviewDir(
+				payload,
+				profile?.path,
+				options.unmanaged,
+			);
+			profileDir = prepared.profileDir;
+			label = profile
+				? `"${prepared.name}" on "${profile.name}"`
+				: `"${prepared.name}"`;
+			for (const warning of payload.warnings) warn(warning);
 		} finally {
 			payload.cleanup();
 		}
@@ -49,7 +51,7 @@ export async function previewCommand(
 	const controller = new AbortController();
 	const stop = () => controller.abort();
 
-	log.step(`Launching temporary Firefox preview for "${label}"...`);
+	note(`Opening preview of ${label}…`);
 	process.on("SIGINT", stop);
 	process.on("SIGTERM", stop);
 
@@ -57,13 +59,13 @@ export async function previewCommand(
 		await runPreview({
 			profileDir,
 			binaryPath: options.binaryPath,
+			atbc: options.atbc,
 			signal: controller.signal,
 			onOpen: () => {
-				log.info(
-					`Previewing "${label}" in a temporary profile. Close Firefox or press Ctrl+C to quit.`,
-				);
+				note("Close Firefox or press Ctrl+C to quit.");
 			},
-			onClosing: () => log.step("Closing preview Firefox..."),
+			onClosing: () => note("Closing preview…"),
+			onWarning: warn,
 		});
 	} finally {
 		process.off("SIGINT", stop);

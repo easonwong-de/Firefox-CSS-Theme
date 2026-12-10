@@ -1,6 +1,5 @@
-import { log } from "@clack/prompts";
-
 import { resolveManagedSelection } from "../lib/management.js";
+import { success } from "../lib/output.js";
 import { removeThemeTarget } from "../lib/store.js";
 import { targetLabels } from "../lib/stylesheets.js";
 import type { RemoveCommandOptions } from "../types.js";
@@ -22,14 +21,12 @@ export async function removeCommand(
 		removal,
 	);
 	if (!fullyDeleted) {
-		log.success(
-			`Removed "${entry.name}" from ${targetLabels[target]} in profile "${profile.name}".`,
-		);
+		success(`Removed "${entry.name}" from ${targetLabels[target]}`);
 	} else if (removal === "delete") {
-		log.success(`Permanently deleted files for "${entry.name}".`);
+		success(`Deleted "${entry.name}"`);
 	} else {
-		log.success(
-			`Moved "${entry.name}" to ${backupPath ?? "the backup folder"}.`,
+		success(
+			`Removed "${entry.name}", backup in ${backupPath ?? "the backup folder"}`,
 		);
 	}
 }

@@ -1,7 +1,6 @@
-import { log } from "@clack/prompts";
-
 import { resolveManagedProfile } from "../lib/management.js";
 import { resolveTargetSelection } from "../lib/manifest.js";
+import { note, success } from "../lib/output.js";
 import { isUpdatable, updateTheme } from "../lib/themes.js";
 import type { InstalledThemeEntry, UpdateCommandOptions } from "../types.js";
 
@@ -22,12 +21,12 @@ export async function updateCommand(
 		themes = remoteThemes;
 	}
 	if (themes.length === 0) {
-		log.info("No remote themes found to update.");
+		note("No remote themes to update");
 		return;
 	}
 
 	for (const theme of themes) {
 		await updateTheme(profile.path, theme);
-		log.success(`Updated "${theme.name}" in profile "${profile.name}".`);
+		success(`Updated "${theme.name}"`);
 	}
 }

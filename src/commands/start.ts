@@ -1,9 +1,13 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { log } from "@clack/prompts";
-
-import { firefoxManager } from "../lib/firefox.js";
+import {
+	ATBC_ADDON_ID,
+	ATBC_DOWNLOAD_URL,
+	firefoxManager,
+} from "../lib/firefox.js";
+import { fail, note, success, warn } from "../lib/output.js";
+import { resolveProfileNumber } from "../lib/profiles.js";
 import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../lib/registry.js";
 import {
 	compileCssFile,
@@ -13,9 +17,7 @@ import {
 import { fileWatcher, type WatchedTarget } from "../lib/watcher.js";
 import type { StartCommandOptions, StyleTarget } from "../types.js";
 
-export const ATBC_ADDON_ID = "ATBC@EasonWong";
-export const ATBC_DOWNLOAD_URL =
-	"https://addons.mozilla.org/firefox/downloads/latest/adaptive-tab-bar-colour/latest.xpi";
+export { ATBC_ADDON_ID, ATBC_DOWNLOAD_URL } from "../lib/firefox.js";
 
 const rootStyleIds: Record<StyleTarget, string> = {
 	chrome: ROOT_USER_CHROME_ID,
@@ -32,15 +34,15 @@ export async function installAtbcAddon(
 		const isInstalled =
 			await firefoxManager.isAddonInstalled(ATBC_ADDON_ID);
 		if (isInstalled) {
-			log.info("Adaptive Tab Bar Colour is already installed.");
+			note("Adaptive Tab Bar Colour already installed");
 			return;
 		}
 
-		log.step("Installing Adaptive Tab Bar Colour...");
+		note("Installing Adaptive Tab Bar Colour…");
 		await firefoxManager.installAddonFromUrl(downloadUrl);
-		log.success("Installed Adaptive Tab Bar Colour.");
+		success("Installed Adaptive Tab Bar Colour");
 	} catch (error) {
-		log.warn(
+		warn(
 			`Failed to install Adaptive Tab Bar Colour: ${error instanceof Error ? error.message : error}`,
 		);
 	}
@@ -55,7 +57,7 @@ async function handleShutdown(): Promise<void> {
 	isShuttingDown = true;
 	process.off("SIGINT", handleShutdown);
 	process.off("SIGTERM", handleShutdown);
-	log.step("Shutting down Firefox...");
+	note("Closing Firefox…");
 	await fileWatcher.close().catch(() => {});
 	await firefoxManager.terminateBrowser().catch(() => {});
 	process.exit(0);
@@ -96,10 +98,10 @@ async function processAndInjectCss(
 			);
 		}
 
-		log.success(`Reloaded ${id} (${srcPath})`);
+		success(`Reloaded ${srcPath}`);
 		return compilationResult.importedFiles;
 	} catch (error) {
-		log.error(
+		fail(
 			`Build error in ${srcPath}: ${error instanceof Error ? error.message : error}`,
 		);
 		return undefined;
@@ -138,15 +140,13 @@ export async function startCommand(
 	options: StartCommandOptions = {},
 ): Promise<void> {
 	const profileName =
-		options.profileName === "temporary" ? undefined : options.profileName;
+		options.profile === undefined
+			? undefined
+			: resolveProfileNumber(options.profile).name;
+	if (profileName) note(`Using profile "${profileName}"`);
+	else note("Using a temporary profile");
 
-	if (profileName) {
-		log.info(`Using profile: ${profileName}`);
-	} else {
-		log.info("Using temporary profile.");
-	}
-
-	log.step("Launching Firefox instance...");
+	note("Opening Firefox…");
 	await firefoxManager.initialiseBrowser(
 		options.binaryPath,
 		profileName,
@@ -167,9 +167,9 @@ export async function startCommand(
 	);
 	if (options.watch !== false) {
 		await fileWatcher.start();
-		log.info("Live watcher active. Press Ctrl+C to quit.");
+		note("Watching for changes. Press Ctrl+C to quit.");
 	} else {
-		log.info("Firefox running. Press Ctrl+C to quit.");
+		note("Firefox is running. Press Ctrl+C to quit.");
 	}
 
 	for (const target of targets) await target.onChange();

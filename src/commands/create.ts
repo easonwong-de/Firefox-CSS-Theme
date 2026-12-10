@@ -2,8 +2,7 @@ import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { log } from "@clack/prompts";
-
+import { success } from "../lib/output.js";
 import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
 import type { CreateCommandOptions } from "../types.js";
 
@@ -55,5 +54,5 @@ export async function createCommand(
 			flag: "wx",
 		});
 	}
-	log.success(`Scaffolded ${pkgName} successfully in ${projectDir}`);
+	success(`Created "${pkgName}" in ${projectDir}`);
 }

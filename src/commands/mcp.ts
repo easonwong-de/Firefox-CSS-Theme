@@ -5,6 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 import { firefoxManager } from "../lib/firefox.js";
+import { resolveProfileNumber } from "../lib/profiles.js";
 import { compileCssString } from "../lib/stylesheets.js";
 import type { McpCommandOptions } from "../types.js";
 
@@ -16,6 +17,10 @@ export async function startMcpServer(
 		readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
 	) as { name: string; version: string };
 
+	const defaultProfile =
+		options.profile === undefined
+			? undefined
+			: resolveProfileNumber(options.profile).name;
 	const server = new McpServer({
 		name: pkgJson.name,
 		version: pkgJson.version,
@@ -33,11 +38,11 @@ export async function startMcpServer(
 					.describe(
 						"Optional path to the Firefox executable binary.",
 					),
-				profileName: z
+				profile: z
 					.string()
 					.optional()
 					.describe(
-						"Optional name of an existing Firefox profile. If omitted, uses an isolated temporary profile.",
+						"Optional profile number from `list`. If omitted, uses an isolated temporary profile.",
 					),
 				headless: z
 					.boolean()
@@ -58,7 +63,10 @@ export async function startMcpServer(
 			},
 		},
 		async (parameters) => {
-			const profileName = parameters.profileName ?? options.profileName;
+			const profileName =
+				parameters.profile === undefined
+					? defaultProfile
+					: resolveProfileNumber(parameters.profile).name;
 			const toolbox =
 				parameters.noToolbox !== undefined
 					? !parameters.noToolbox

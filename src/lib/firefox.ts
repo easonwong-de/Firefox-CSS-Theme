@@ -26,6 +26,10 @@ import { getProfileDir } from "./profiles.js";
 import { styleRegistry } from "./registry.js";
 import type {} from "./selenium.d.ts";
 
+export const ATBC_ADDON_ID = "ATBC@EasonWong";
+export const ATBC_DOWNLOAD_URL =
+	"https://addons.mozilla.org/firefox/downloads/latest/adaptive-tab-bar-colour/latest.xpi";
+
 export class FirefoxManager {
 	private driver: WebDriver | null = null;
 

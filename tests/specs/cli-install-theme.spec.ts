@@ -42,9 +42,11 @@ test("CLI installs local themes and CSS snippets with the selected stylesheets",
 		);
 		expect(invalid.exitCode).toBe(1);
 		expect(invalid.output).toContain('Unknown theme variant "missing"');
-		expect(cli(cwd, "list", "-p", "1")).toContain("no installed themes");
+		expect(cli(cwd, "list", "-p", "1")).toContain("No themes installed");
 		cli(cwd, "install", "-p", "1", "--local", theme);
-		expect(cli(cwd, "info", "-p", "1", "1")).toContain("Variant: light");
+		expect(cli(cwd, "info", "-p", "1", "--theme", "1")).toContain(
+			"Variant: light",
+		);
 		cli(
 			cwd,
 			"install",
@@ -58,11 +60,10 @@ test("CLI installs local themes and CSS snippets with the selected stylesheets",
 			"content",
 			"--overwrite",
 		);
-		expect(cli(cwd, "list", "-p", "1")).toContain("userChrome: (none)");
-		expect(cli(cwd, "info", "-p", "1", "1")).toContain("Variant: dark");
-		expect(
-			runCli(cwd, "preview", "--local", theme, "--profile", "1").exitCode,
-		).toBe(1);
+		expect(cli(cwd, "list", "-p", "1")).not.toContain("userChrome");
+		expect(cli(cwd, "info", "-p", "1", "--theme", "1")).toContain(
+			"Variant: dark",
+		);
 		expect(
 			runCli(
 				cwd,
@@ -83,11 +84,13 @@ test("CLI installs local themes and CSS snippets with the selected stylesheets",
 			"body { color: red }",
 		);
 		cli(cwd, "install", "-p", "1", "--local", chromeOnly);
-		expect(cli(cwd, "info", "-p", "1", "2")).toContain("Variant: dark");
+		expect(cli(cwd, "info", "-p", "1", "--theme", "2")).toContain(
+			"Variant: dark",
+		);
 		cli(cwd, "install", "-p", "1", "--local", chromeOnly, "--overwrite");
 		const chromeOnlyList = cli(cwd, "list", "-p", "1");
-		expect(chromeOnlyList).not.toContain("userChrome: (none)");
-		expect(chromeOnlyList).toContain("userContent: (none)");
+		expect(chromeOnlyList).toContain("userChrome");
+		expect(chromeOnlyList).not.toContain("userContent");
 		cli(
 			cwd,
 			"install",
@@ -98,12 +101,12 @@ test("CLI installs local themes and CSS snippets with the selected stylesheets",
 			"--overwrite",
 		);
 		const snippet = cli(cwd, "list", "-p", "1");
-		expect(snippet).not.toContain("userChrome: (none)");
-		expect(snippet).not.toContain("userContent: (none)");
+		expect(snippet).toContain("userChrome");
+		expect(snippet).toContain("userContent");
 
 		writeFileSync(join(cwd, "userChrome.css"), "body { color: red }");
 		cli(cwd, "install", "-p", "1", "--overwrite");
-		expect(cli(cwd, "list", "-p", "1")).toContain("userContent: (none)");
+		expect(cli(cwd, "list", "-p", "1")).not.toContain("userContent");
 	});
 });
 
@@ -141,7 +144,7 @@ test("CLI overwrite backs up the replaced setup unless --delete is supplied", ()
 		expect(invalid.output).toContain("--delete requires --overwrite.");
 		expect(existsSync(backup)).toBe(false);
 		expect(cli(cwd, "list", "-p", "1")).toContain(
-			"2. custom theme 1 [enabled]",
+			"2 custom theme 1 userChrome\n",
 		);
 
 		expect(install("body { color: green }", "--overwrite")).toContain(
@@ -175,7 +178,7 @@ test("CLI overwrite backs up the replaced setup unless --delete is supplied", ()
 	});
 });
 
-test("CLI backs up unmanaged chrome files by default when installing", () => {
+test("CLI stops on unmanaged chrome files unless --unmanaged is supplied", () => {
 	withWorkspace((cwd) => {
 		const chromeDir = join(createProfile(cwd), "chrome");
 		const css = "body { color: red }";
@@ -185,19 +188,39 @@ test("CLI backs up unmanaged chrome files by default when installing", () => {
 		const invalid = runCli(cwd, "install", "-p", "1", "--css", "");
 		expect(invalid.exitCode).toBe(1);
 		expect(readdirSync(chromeDir)).toEqual(["userChrome.css"]);
-		cli(cwd, "install", "-p", "1", "--css", "body { color: blue }");
+		const blocked = runCli(
+			cwd,
+			"install",
+			"-p",
+			"1",
+			"--css",
+			"body { color: blue }",
+		);
+		expect(blocked.exitCode).toBe(1);
+		expect(blocked.output).toContain("Found unmanaged files in chrome/.");
+		expect(readdirSync(chromeDir)).toEqual(["userChrome.css"]);
+		cli(
+			cwd,
+			"install",
+			"-p",
+			"1",
+			"--unmanaged",
+			"backup",
+			"--css",
+			"body { color: blue }",
+		);
 		const backup = join(chromeDir, ".firefox-css-theme", "backup");
 		const [entry] = readdirSync(backup);
 		expect(
 			readFileSync(join(backup, entry, "userChrome.css"), "utf8"),
 		).toBe(css);
 		expect(cli(cwd, "list", "-p", "1")).toContain(
-			"1. custom theme 0 [enabled]",
+			"1 custom theme 0 userChrome\n",
 		);
 		cli(cwd, "install", "-p", "1", "--css", css);
 		const themes = cli(cwd, "list", "-p", "1");
-		expect(themes).toContain("1. custom theme 0 [enabled]");
-		expect(themes).toContain("2. custom theme 1 [enabled]");
+		expect(themes).toContain("1 custom theme 0 userChrome\n");
+		expect(themes).toContain("2 custom theme 1 userChrome\n");
 		expect(readdirSync(backup)).toEqual([entry]);
 	});
 });
@@ -223,7 +246,7 @@ test("A failed overwrite restores the installed themes before deleting anything"
 			),
 		).toThrow();
 		expect(cli(cwd, "list", "-p", "1")).toContain(
-			"custom theme 0 [enabled]",
+			"custom theme 0 userChrome\n",
 		);
 		const storage = join(profile, "chrome", ".firefox-css-theme");
 		expect(
@@ -275,7 +298,7 @@ test("CLI purge removes unmanaged chrome files before installing", () => {
 			existsSync(join(chromeDir, ".firefox-css-theme", "backup")),
 		).toBe(false);
 		expect(cli(cwd, "list", "-p", "1")).toContain(
-			"1. custom theme 0 [enabled]",
+			"1 custom theme 0 userChrome\n",
 		);
 	});
 });

@@ -34,12 +34,12 @@ test("CLI lists, inspects, disables, enables, updates and removes installed them
 			"body { color: blue }",
 		);
 		const list = () => cli(cwd, "list", "-p", "1");
-		expect(list()).toContain("1. custom theme 0 [enabled]");
-		expect(list()).toContain("2. custom theme 1 [enabled]");
+		expect(list()).toContain("1 custom theme 0 userChrome\n");
+		expect(list()).toContain("2 custom theme 1 userContent\n");
 		expect(
 			cli(cwd, "list", "--profile", "1", "--target", "content"),
-		).toContain("2. custom theme 1 [enabled]");
-		expect(cli(cwd, "info", "2", "--profile", "1")).toContain(
+		).toContain("2 custom theme 1\n");
+		expect(cli(cwd, "info", "--profile", "1", "--theme", "2")).toContain(
 			"userContent",
 		);
 
@@ -47,27 +47,40 @@ test("CLI lists, inspects, disables, enables, updates and removes installed them
 			runCli(
 				cwd,
 				"manage",
-				"custom theme 0",
-				"--disable",
 				"--profile",
 				"1",
+				"--theme",
+				"custom theme 0",
+				"--disable",
 			).exitCode,
 		).toBe(1);
-		const missingAction = runCli(cwd, "manage", "1", "--profile", "1");
+		const missingAction = runCli(
+			cwd,
+			"manage",
+			"--profile",
+			"1",
+			"--theme",
+			"1",
+		);
 		expect(missingAction.exitCode).toBe(1);
 		expect(missingAction.output).toContain(
-			"Specify one of --up, --down, --enable, or --disable.",
+			"Specify one of --up, --down, --enable, --disable, or --rename.",
 		);
-		cli(cwd, "manage", "1", "--disable", "--profile", "1");
-		expect(list()).toContain("custom theme 0 [disabled]");
-		cli(cwd, "manage", "1", "--enable", "--profile", "1");
-		expect(list()).toContain("custom theme 0 [enabled]");
+		cli(cwd, "manage", "--profile", "1", "--theme", "1", "--disable");
+		expect(list()).toContain("1 custom theme 0 userChrome disabled");
+		cli(cwd, "manage", "--profile", "1", "--theme", "1", "--enable");
+		expect(list()).toContain("1 custom theme 0 userChrome\n");
+		cli(cwd, "manage", "-p", "1", "-t", "1", "--rename", " Red ");
+		expect(list()).toContain("1 Red userChrome\n");
+		expect(
+			runCli(cwd, "manage", "-p", "1", "-t", "1", "--rename", " ").output,
+		).toContain("Enter a theme name.");
 		expect(cli(cwd, "update", "--profile", "1")).toContain(
 			"No remote themes",
 		);
 
-		cli(cwd, "remove", "2", "--profile", "1");
-		expect(list()).toContain("userContent: (none)");
+		cli(cwd, "remove", "--profile", "1", "--theme", "2");
+		expect(list()).not.toContain("userContent");
 	});
 });
 
@@ -96,11 +109,11 @@ test("CLI adopts unmanaged CSS, reorders themes and backs up removed themes", ()
 			"--css",
 			"body { color: blue }",
 		);
-		expect(cli(cwd, "list")).toContain("2 active");
-		expect(cli(cwd, "info", "2", "-p", "1")).toContain(
-			"custom theme 1 (custom-theme-1)",
+		expect(cli(cwd, "list")).toContain("1 Test default");
+		expect(cli(cwd, "info", "-p", "1", "--theme", "2")).toContain(
+			"custom theme 1 userChrome",
 		);
-		cli(cwd, "manage", "2", "-p", "1", "--up");
+		cli(cwd, "manage", "-p", "1", "--theme", "2", "--up");
 		const stylesheet = readFileSync(
 			join(chromeDir, "userChrome.css"),
 			"utf8",
@@ -109,7 +122,7 @@ test("CLI adopts unmanaged CSS, reorders themes and backs up removed themes", ()
 			stylesheet.indexOf("custom-theme-0"),
 		);
 
-		cli(cwd, "remove", "1", "-p", "1");
+		cli(cwd, "remove", "-p", "1", "--theme", "1");
 		expect(cli(cwd, "list", "-p", "1")).not.toContain("custom theme 1");
 		const backups = readdirSync(
 			join(chromeDir, ".firefox-css-theme", "backup"),
@@ -121,7 +134,7 @@ test("CLI adopts unmanaged CSS, reorders themes and backs up removed themes", ()
 	});
 });
 
-test("CLI backs up unmanaged chrome files by default when listing themes", () => {
+test("CLI stops listing unmanaged chrome files unless --unmanaged is supplied", () => {
 	withWorkspace((cwd) => {
 		const chromeDir = join(createProfile(cwd), "chrome");
 		const css = "body { color: red }";
@@ -130,7 +143,13 @@ test("CLI backs up unmanaged chrome files by default when listing themes", () =>
 
 		cli(cwd, "list");
 		expect(readdirSync(chromeDir)).toEqual(["userChrome.css"]);
-		expect(cli(cwd, "list", "-p", "1")).toContain("Moved existing files");
+		const blocked = runCli(cwd, "list", "-p", "1");
+		expect(blocked.exitCode).toBe(1);
+		expect(blocked.output).toContain("Found unmanaged files in chrome/.");
+		expect(readdirSync(chromeDir)).toEqual(["userChrome.css"]);
+		expect(cli(cwd, "list", "-p", "1", "--unmanaged", "backup")).toContain(
+			"Moved existing files",
+		);
 		expect(existsSync(join(chromeDir, "userChrome.css"))).toBe(false);
 		const backup = join(chromeDir, ".firefox-css-theme", "backup");
 		const [entry] = readdirSync(backup);
@@ -169,7 +188,7 @@ test("CLI purge deletes unmanaged chrome files while preserving older backups", 
 		);
 		expect(invalid.exitCode).toBe(1);
 		expect(invalid.output).toContain(
-			"Allowed choices are backup, store, purge",
+			"Allowed choices are error, backup, store, purge",
 		);
 		expect(existsSync(join(chromeDir, "userChrome.css"))).toBe(true);
 
@@ -193,19 +212,35 @@ test("CLI permanently deletes theme files once absent from userChrome and userCo
 		const backupDir = join(storage, "backup");
 		cli(cwd, "install", "-p", "1", "--css", "body { color: red }");
 
-		const shared = runCli(cwd, "remove", "1", "-p", "1", "--delete");
+		const shared = runCli(
+			cwd,
+			"remove",
+			"-p",
+			"1",
+			"--theme",
+			"1",
+			"--delete",
+		);
 		expect(shared.exitCode).toBe(1);
 		expect(shared.output).toContain("still installed for userContent");
-		expect(cli(cwd, "list", "-p", "1")).toContain("2. custom theme 0");
-		expect(existsSync(themeDir)).toBe(true);
-
-		cli(cwd, "remove", "1", "-p", "1");
-		expect(existsSync(themeDir)).toBe(true);
-
-		const removed = cli(cwd, "remove", "1", "-p", "1", "--delete");
-		expect(removed).toContain(
-			'Permanently deleted files for "custom theme 0".',
+		expect(cli(cwd, "list", "-p", "1")).toContain(
+			"2 custom theme 0 userContent",
 		);
+		expect(existsSync(themeDir)).toBe(true);
+
+		cli(cwd, "remove", "-p", "1", "--theme", "1");
+		expect(existsSync(themeDir)).toBe(true);
+
+		const removed = cli(
+			cwd,
+			"remove",
+			"-p",
+			"1",
+			"--theme",
+			"1",
+			"--delete",
+		);
+		expect(removed).toContain('Deleted "custom theme 0"');
 		expect(existsSync(themeDir)).toBe(false);
 		expect(existsSync(backupDir) ? readdirSync(backupDir) : []).toEqual([]);
 		expect(cli(cwd, "list", "-p", "1")).not.toContain("custom theme 0");

@@ -1,6 +1,5 @@
-import { log } from "@clack/prompts";
-
 import { resolveManagedSelection } from "../lib/management.js";
+import { paint, print } from "../lib/output.js";
 import { targetLabels } from "../lib/stylesheets.js";
 import {
 	describeTheme,
@@ -17,12 +16,15 @@ export async function infoCommand(
 	const { profile, item } = await resolveManagedSelection(selector, options);
 	if (options.open) {
 		await openThemeSource(getThemeSource(profile.path, item));
-	} else {
-		log.info(
-			`${item.entry.name} (${item.entry.id}) · ${targetLabels[item.target]} · ${item.binding.enabled ? "enabled" : "disabled"}`,
-		);
-		for (const [label, value] of describeTheme(profile.path, item)) {
-			log.message(`  ${label}: ${value}`);
-		}
+		return;
+	}
+	const status = item.binding.enabled
+		? ""
+		: ` ${paint("yellow", "disabled")}`;
+	print(
+		`${paint("bold", item.entry.name)} ${paint("dim", targetLabels[item.target])}${status}`,
+	);
+	for (const [label, value] of describeTheme(profile.path, item)) {
+		print(`${paint("dim", `${label}:`)} ${value}`);
 	}
 }

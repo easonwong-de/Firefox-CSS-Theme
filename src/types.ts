@@ -89,7 +89,7 @@ export interface CreateCommandOptions {
 
 export interface StartCommandOptions {
 	binaryPath?: string;
-	profileName?: string;
+	profile?: string;
 	headless?: boolean;
 	atbc?: boolean;
 	toolbox?: boolean;
@@ -159,10 +159,10 @@ export interface ThemeInputOptions {
 	variant?: string;
 }
 
-export type UnmanagedChromeAction = "backup" | "store" | "purge";
+export type UnmanagedChromeAction = "error" | "backup" | "store" | "purge";
 
 export interface ProfileCommandOptions {
-	profileName?: string;
+	profile?: string;
 	unmanaged?: UnmanagedChromeAction;
 }
 
@@ -175,7 +175,7 @@ export interface InstallCommandOptions
 export interface PreviewCommandOptions
 	extends ThemeInputOptions, ProfileCommandOptions {
 	binaryPath?: string;
-	setup?: boolean;
+	atbc?: boolean;
 }
 
 export interface ListCommandOptions extends ProfileCommandOptions {
@@ -194,7 +194,7 @@ export type ToggleCommandOptions = ListCommandOptions;
 
 export interface McpCommandOptions {
 	binaryPath?: string;
-	profileName?: string;
+	profile?: string;
 }
 
 declare global {

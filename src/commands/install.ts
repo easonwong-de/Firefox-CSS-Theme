@@ -1,7 +1,6 @@
-import { log } from "@clack/prompts";
-
 import { resolveCommandTheme } from "../lib/input.js";
 import { inspectChromeDir } from "../lib/manifest.js";
+import { note, success, warn } from "../lib/output.js";
 import { resolveTargetProfile } from "../lib/profiles.js";
 import { applyThemePayload, handleUnmanagedChrome } from "../lib/store.js";
 import { styleTargets, targetLabels } from "../lib/stylesheets.js";
@@ -14,7 +13,7 @@ export async function installCommand(
 	if (options.delete && !options.overwrite) {
 		throw new Error("--delete requires --overwrite.");
 	}
-	const { name, path } = await resolveTargetProfile(options.profileName);
+	const { path } = await resolveTargetProfile(options.profile);
 	const { state } = inspectChromeDir(path);
 	const payload = await resolveCommandTheme(options);
 	try {
@@ -25,27 +24,21 @@ export async function installCommand(
 		}
 
 		if (state === "unmanaged") {
-			log.success(handleUnmanagedChrome(path, options.unmanaged).message);
+			note(handleUnmanagedChrome(path, options.unmanaged).message);
 		}
-		const { entry, manifest, backupPath } = applyThemePayload(
+		const { entry, backupPath } = applyThemePayload(
 			path,
 			payload,
 			options.overwrite && state !== "unmanaged" ? "install" : "add",
 			options.delete ? "delete" : "backup",
 		);
-		if (backupPath) log.success(`Moved existing themes to ${backupPath}.`);
-		for (const warning of payload.warnings) log.warn(warning);
+		if (backupPath) note(`Moved existing themes to ${backupPath}`);
+		for (const warning of payload.warnings) warn(warning);
 		const targets = styleTargets
 			.filter((target) => entry.targets[target])
 			.map((target) => targetLabels[target])
 			.join(" and ");
-		log.success(
-			`Installed "${entry.name}" (${targets}) into profile "${name}".`,
-		);
-		if (manifest.themes.length > 1)
-			log.info(
-				`Total themes tracked in profile: ${manifest.themes.length}`,
-			);
+		success(`Installed "${entry.name}" in ${targets}`);
 	} finally {
 		payload.cleanup();
 	}

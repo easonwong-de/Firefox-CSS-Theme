@@ -1,69 +1,20 @@
-import { log } from "@clack/prompts";
-
 import { inspectTargetProfile } from "../lib/management.js";
-import {
-	countActiveThemes,
-	getNumberedTargetItems,
-	readMetaManifest,
-} from "../lib/manifest.js";
+import { getNumberedTargetItems, readMetaManifest } from "../lib/manifest.js";
+import { note, paint, print } from "../lib/output.js";
 import { listProfiles } from "../lib/profiles.js";
-import { styleTargets, targetLabels } from "../lib/stylesheets.js";
-import type {
-	ListCommandOptions,
-	StyleTarget,
-	ThemeMetaManifest,
-} from "../types.js";
+import { targetLabels } from "../lib/stylesheets.js";
+import type { ListCommandOptions } from "../types.js";
 
-/** Formats the numbered themes for userChrome or userContent. */
-function formatTargetList(
-	target: StyleTarget,
-	manifest: ThemeMetaManifest,
-): string[] {
-	const items = getNumberedTargetItems(manifest, target);
-	const label = targetLabels[target];
-	if (items.length === 0) return [`  ${label}: (none)`];
-
-	return [
-		`  ${label}:`,
-		...items.map(({ index, entry, binding }) => {
-			const status = binding.enabled ? "enabled" : "disabled";
-			const origin =
-				entry.source.repo ||
-				entry.source.localPath ||
-				entry.source.type;
-			return `    ${index}. ${entry.name} [${status}] (${origin})`;
-		}),
-	];
-}
-
-/** Lists detected Firefox profiles and their active theme counts. */
+/** Lists detected Firefox profiles. */
 export async function listProfileSummaries(): Promise<void> {
 	const profiles = listProfiles();
 	if (profiles.length === 0) {
-		log.warn(
-			"No Firefox profiles detected in the default configuration directory.",
-		);
+		note("No Firefox profiles found");
 		return;
 	}
-
-	log.info("Detected Firefox profiles:");
 	for (const [index, profile] of profiles.entries()) {
-		const defaultBadge = profile.isDefault ? " (default)" : "";
-		let count: number | undefined;
-		try {
-			count = countActiveThemes(profile.path);
-		} catch (error) {
-			log.warn(
-				`Could not read themes for "${profile.name}": ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
-		const active =
-			count === undefined
-				? "active count unavailable"
-				: `${count} active`;
-		log.message(
-			`  ${index + 1} ${profile.name}${defaultBadge} · ${active}\n    ${profile.path}`,
-		);
+		const badge = profile.isDefault ? ` ${paint("cyan", "default")}` : "";
+		print(`${index + 1} ${profile.name}${badge}`);
 	}
 }
 
@@ -71,21 +22,26 @@ export async function listProfileSummaries(): Promise<void> {
 export async function listCommand(
 	options: ListCommandOptions = {},
 ): Promise<void> {
-	if (options.profileName === undefined) {
+	if (options.profile === undefined) {
 		if (options.target)
 			throw new Error("--target requires --profile <number>.");
 		return listProfileSummaries();
 	}
 
-	const { name, path, state } = await inspectTargetProfile(options);
-	if (state === "empty") {
-		log.info(`Profile "${name}" has no installed themes.`);
-	} else {
-		const manifest = readMetaManifest(path);
-		log.info(`Installed themes in profile "${name}":`);
-		for (const target of options.target ? [options.target] : styleTargets) {
-			for (const line of formatTargetList(target, manifest))
-				log.message(line);
-		}
+	const { path, state } = await inspectTargetProfile(options);
+	const items =
+		state === "empty"
+			? []
+			: getNumberedTargetItems(readMetaManifest(path), options.target);
+	if (items.length === 0) {
+		note("No themes installed");
+		return;
+	}
+	for (const { index, entry, binding, target } of items) {
+		const label = options.target
+			? ""
+			: ` ${paint("dim", targetLabels[target])}`;
+		const status = binding.enabled ? "" : ` ${paint("yellow", "disabled")}`;
+		print(`${index} ${entry.name}${label}${status}`);
 	}
 }

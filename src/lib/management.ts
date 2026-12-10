@@ -1,21 +1,18 @@
-import { log } from "@clack/prompts";
-
 import type { ListCommandOptions, ProfileCommandOptions } from "../types.js";
 import {
 	inspectChromeDir,
 	readMetaManifest,
 	resolveTargetSelection,
 } from "./manifest.js";
+import { note } from "./output.js";
 import { resolveTargetProfile } from "./profiles.js";
 import { handleUnmanagedChrome } from "./store.js";
 
 export async function inspectTargetProfile(options: ProfileCommandOptions) {
-	const profile = await resolveTargetProfile(options.profileName);
+	const profile = await resolveTargetProfile(options.profile);
 	let { state } = inspectChromeDir(profile.path);
 	if (state === "unmanaged") {
-		log.success(
-			handleUnmanagedChrome(profile.path, options.unmanaged).message,
-		);
+		note(handleUnmanagedChrome(profile.path, options.unmanaged).message);
 		state = "managed";
 	}
 	return { ...profile, state };

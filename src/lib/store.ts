@@ -193,9 +193,13 @@ export function purgeUnmanagedChrome(profileDir: string): ThemeMetaManifest {
 /** Applies an action to unmanaged chrome files and reports the result. */
 export function handleUnmanagedChrome(
 	profileDir: string,
-	action: UnmanagedChromeAction = "backup",
+	action: UnmanagedChromeAction = "error",
 ): { manifest: ThemeMetaManifest; message: string } {
-	if (action === "backup") {
+	if (action === "error") {
+		throw new Error(
+			"Found unmanaged files in chrome/. Rerun with --unmanaged backup, store, or purge.",
+		);
+	} else if (action === "backup") {
 		const { manifest, backupPath } = backupUnmanagedChrome(profileDir);
 		return { manifest, message: `Moved existing files to ${backupPath}.` };
 	} else if (action === "store") {
@@ -211,7 +215,7 @@ export function handleUnmanagedChrome(
 			message: "Permanently deleted unmanaged chrome files.",
 		};
 	}
-	throw new Error("Specify backup, store, or purge for --unmanaged.");
+	throw new Error("Specify error, backup, store, or purge for --unmanaged.");
 }
 
 function listUnmanagedChromeEntries(chromeDir: string): string[] {
@@ -482,7 +486,7 @@ export function setTargetEnabled(
 	return setThemeEnabled(profileDir, themeId, enabled, target);
 }
 
-/** Enables or disables a theme for userChrome, userContent, or both. */
+/** Enables or disables a theme for both, userChrome, or userContent. */
 export function setThemeEnabled(
 	profileDir: string,
 	themeId: string,
@@ -508,6 +512,31 @@ export function setThemeEnabled(
 			);
 		binding.enabled = enabled;
 	}
+	saveThemeSetup(profileDir, manifest);
+	return manifest;
+}
+
+/** Reports whether a theme is custom or local, and so can be renamed. */
+export function isRenamable({ source }: InstalledThemeEntry): boolean {
+	return source.type !== "remote";
+}
+
+/** Changes a custom or local theme's display name. */
+export function renameTheme(
+	profileDir: string,
+	themeId: string,
+	name: string,
+): ThemeMetaManifest {
+	const trimmed = name.trim();
+	if (!trimmed) throw new Error("Enter a theme name.");
+	const manifest = readMetaManifest(profileDir);
+	const entry = manifest.themes.find((item) => item.id === themeId);
+	if (!entry) throw new Error(`Theme "${themeId}" not found.`);
+	if (!isRenamable(entry))
+		throw new Error(
+			`"${entry.name}" is a remote theme and cannot be renamed.`,
+		);
+	entry.name = trimmed;
 	saveThemeSetup(profileDir, manifest);
 	return manifest;
 }
