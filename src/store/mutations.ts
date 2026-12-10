@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
+import { styleTargets } from "../lib/stylesheets.js";
 import type {
 	InstalledThemeEntry,
 	ResolvedThemePayload,
@@ -8,10 +9,11 @@ import type {
 	ThemeMetaManifest,
 } from "../types.js";
 import {
+	backupThemeDir,
 	ensureEmptyManifest,
 	eraseChromeDir,
 	regenerateRootStylesheets,
-	syncUserJsPreferences,
+	saveThemeSetup,
 } from "./filesystem.js";
 import {
 	getThemesForTarget,
@@ -60,6 +62,11 @@ export function applyThemePayload(
 		manifest = eraseChromeDir(profileDir);
 	} else {
 		const { state } = inspectChromeDir(profileDir);
+		if (state === "unmanaged") {
+			throw new Error(
+				"Manage existing files in chrome/ before appending.",
+			);
+		}
 		manifest =
 			state === "managed"
 				? readMetaManifest(profileDir)
@@ -105,9 +112,7 @@ export function applyThemePayload(
 	};
 
 	manifest.themes.push(newEntry);
-	writeMetaManifest(profileDir, manifest);
-	regenerateRootStylesheets(profileDir, manifest);
-	syncUserJsPreferences(profileDir, manifest);
+	saveThemeSetup(profileDir, manifest);
 	return { manifest: manifest, entry: newEntry };
 }
 
@@ -118,17 +123,34 @@ export function setTargetEnabled(
 	target: StyleTarget,
 	enabled: boolean,
 ): ThemeMetaManifest {
-	const manifest = readMetaManifest(profileDir);
-	const binding = manifest.themes.find((item) => item.id === themeId)
-		?.targets[target];
-	if (!binding) {
-		throw new Error(`Theme "${themeId}" does not have a ${target} target.`);
-	}
+	return setThemeEnabled(profileDir, themeId, enabled, target);
+}
 
-	binding.enabled = enabled;
-	writeMetaManifest(profileDir, manifest);
-	regenerateRootStylesheets(profileDir, manifest);
-	syncUserJsPreferences(profileDir, manifest);
+/** Enables or disables one binding or every binding of an installed theme. */
+export function setThemeEnabled(
+	profileDir: string,
+	themeId: string,
+	enabled: boolean,
+	target?: StyleTarget,
+): ThemeMetaManifest {
+	const manifest = readMetaManifest(profileDir);
+	const entry = manifest.themes.find((item) => item.id === themeId);
+	if (!entry) throw new Error(`Theme "${themeId}" not found.`);
+	const targets = target
+		? [target]
+		: styleTargets.filter((target) => entry.targets[target]);
+	if (targets.length === 0)
+		throw new Error(`Theme "${themeId}" has no stylesheet bindings.`);
+
+	for (const target of targets) {
+		const binding = entry.targets[target];
+		if (!binding)
+			throw new Error(
+				`Theme "${themeId}" does not have a ${target} target.`,
+			);
+		binding.enabled = enabled;
+	}
+	saveThemeSetup(profileDir, manifest);
 	return manifest;
 }
 
@@ -166,7 +188,7 @@ export function removeThemeTarget(
 	profileDir: string,
 	themeId: string,
 	target?: StyleTarget,
-): { manifest: ThemeMetaManifest; fullyDeleted: boolean } {
+): { manifest: ThemeMetaManifest; fullyDeleted: boolean; backupPath?: string } {
 	const manifest = readMetaManifest(profileDir);
 	const themeIndex = manifest.themes.findIndex((item) => item.id === themeId);
 	const theme = manifest.themes[themeIndex];
@@ -179,6 +201,7 @@ export function removeThemeTarget(
 			);
 		}
 		delete theme.targets[target];
+		theme.source.targetSelection ??= "fixed";
 		normaliseTargetOrders(manifest, target);
 	} else {
 		delete theme.targets.chrome;
@@ -188,18 +211,15 @@ export function removeThemeTarget(
 	}
 
 	let fullyDeleted = false;
+	let backupPath: string | undefined;
 	if (!theme.targets.chrome && !theme.targets.content) {
 		manifest.themes.splice(themeIndex, 1);
-		const themeDir = path.join(getThemesStorageDir(profileDir), themeId);
-		if (existsSync(themeDir))
-			rmSync(themeDir, { recursive: true, force: true });
+		backupPath = backupThemeDir(profileDir, themeId);
 		fullyDeleted = true;
 	}
 
-	writeMetaManifest(profileDir, manifest);
-	regenerateRootStylesheets(profileDir, manifest);
-	syncUserJsPreferences(profileDir, manifest);
-	return { manifest: manifest, fullyDeleted: fullyDeleted };
+	saveThemeSetup(profileDir, manifest);
+	return { manifest, fullyDeleted, backupPath };
 }
 
 /** Replaces an existing managed theme's stored files during an update. */
@@ -264,8 +284,6 @@ export function replaceThemePayloadInPlace(
 	updateTargetBinding("chrome", chromeEntry);
 	updateTargetBinding("content", contentEntry);
 
-	writeMetaManifest(profileDir, manifest);
-	regenerateRootStylesheets(profileDir, manifest);
-	syncUserJsPreferences(profileDir, manifest);
+	saveThemeSetup(profileDir, manifest);
 	return { manifest: manifest, entry: entry };
 }

@@ -5,7 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"start": "firefox-css-theme start",
-		"install:theme": "firefox-css-theme install"
+		"install:theme": "firefox-css-theme install ."
 	},
 	"devDependencies": {
 		"firefox-css-theme": "^0.4.2"

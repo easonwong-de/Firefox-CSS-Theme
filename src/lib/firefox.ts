@@ -29,21 +29,15 @@ export class FirefoxManager {
 	public async initialiseBrowser(
 		binaryPath?: string,
 		profileName?: string,
-		headless?: boolean,
-		toolbox?: boolean,
+		headless = false,
+		toolbox = true,
 		profileDir?: string,
 	): Promise<void> {
 		if (this.driver) return;
 
-		const isHeadlessEnabled =
-			headless ?? process.argv.includes("--headless");
-		const isToolboxEnabled =
-			!isHeadlessEnabled &&
-			(toolbox ?? !process.argv.includes("--no-toolbox"));
-
 		const options = new firefox.Options();
 		options.addArguments("-no-remote", "-new-instance");
-		if (isHeadlessEnabled) options.addArguments("-headless");
+		if (headless) options.addArguments("-headless");
 
 		options
 			.setPreference("devtools.chrome.enabled", true)
@@ -76,7 +70,7 @@ export class FirefoxManager {
 				.build();
 
 			await this.ensureChromeContext();
-			if (isToolboxEnabled) {
+			if (toolbox && !headless) {
 				await this.openBrowserToolbox().catch(() => {});
 			}
 		} catch (error) {
@@ -98,11 +92,12 @@ export class FirefoxManager {
 
 	/** Awaits the closure of all Firefox browser windows. */
 	public async waitForWindowClose(): Promise<void> {
-		if (!this.driver) return;
+		const driver = this.driver;
+		if (!driver) return;
 
 		try {
-			await this.driver.wait(async () => {
-				const windowHandles = await this.driver!.getAllWindowHandles();
+			await driver.wait(async () => {
+				const windowHandles = await driver.getAllWindowHandles();
 				return windowHandles.length === 0;
 			});
 		} catch {

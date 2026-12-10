@@ -1,3 +1,5 @@
+import type { styleTargets } from "./lib/stylesheets.js";
+
 export interface UiElementDetails {
 	attributes: Record<string, string>;
 	childCount: number;
@@ -62,7 +64,7 @@ export interface ProfileInfo {
 	path: string;
 }
 
-export type StyleTarget = "chrome" | "content";
+export type StyleTarget = (typeof styleTargets)[number];
 
 export interface InjectedStyleDetails {
 	id: string;
@@ -76,15 +78,19 @@ export interface CssCompilationResult {
 	importedFiles: string[];
 }
 
-export type CreateStylesheetTarget = "chrome" | "content" | "both";
+export type ThemeTarget = "both" | StyleTarget;
+
+export type CreateStylesheetTarget = ThemeTarget;
 
 export interface CreateCommandOptions {
+	interactive?: boolean;
 	name?: string;
 	target?: CreateStylesheetTarget;
 	force?: boolean;
 }
 
 export interface StartCommandOptions {
+	interactive?: boolean;
 	binaryPath?: string;
 	profileName?: string;
 	headless?: boolean;
@@ -148,44 +154,43 @@ export interface ResolvedThemePayload {
 	cleanup: () => void;
 }
 
-export interface InstallCommandOptions {
+export interface ThemeInputOptions {
 	source?: string;
 	css?: string;
-	target?: StyleTarget;
+	target?: ThemeTarget;
 	variant?: string;
+}
+
+export interface ProfileCommandOptions {
 	profileName?: string;
+	interactive?: boolean;
+}
+
+export interface InstallCommandOptions
+	extends ThemeInputOptions, ProfileCommandOptions {
 	force?: boolean;
 	append?: boolean;
+	replace?: boolean;
 }
 
-export interface PreviewCommandOptions {
-	source?: string;
-	css?: string;
-	target?: StyleTarget;
-	variant?: string;
+export interface PreviewCommandOptions
+	extends ThemeInputOptions, ProfileCommandOptions {
 	binaryPath?: string;
+	setup?: boolean;
 }
 
-export interface ListCommandOptions {
-	profileName?: string;
-	target?: StyleTarget;
-}
-
-export interface RemoveCommandOptions {
-	profileName?: string;
+export interface ListCommandOptions extends ProfileCommandOptions {
 	target?: StyleTarget;
 	force?: boolean;
 }
 
-export interface UpdateCommandOptions {
-	profileName?: string;
+export interface RemoveCommandOptions extends ListCommandOptions {
 	force?: boolean;
 }
 
-export interface ToggleCommandOptions {
-	profileName?: string;
-	target?: StyleTarget;
-}
+export type UpdateCommandOptions = RemoveCommandOptions;
+
+export type ToggleCommandOptions = ListCommandOptions;
 
 export interface McpCommandOptions {
 	binaryPath?: string;

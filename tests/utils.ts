@@ -60,16 +60,20 @@ export function createProfile(cwd: string): string {
 export async function withMcpClient(
 	run: (client: Client) => Promise<void>,
 ): Promise<void> {
+	const cwd = mkdtempSync(join(tmpdir(), "firefox-css-theme-mcp-"));
+	createProfile(cwd);
 	const client = new Client({ name: "command-tests", version: "1.0.0" });
 	const transport = new StdioClientTransport({
 		command: process.execPath,
-		args: [fileURLToPath(import.meta.url), "mcp", "--profile", "Test"],
+		args: [fileURLToPath(import.meta.url), "mcp", "--profile", "1"],
+		env: { ...process.env, HOME: cwd, USERPROFILE: cwd, APPDATA: cwd },
 	});
 	try {
 		await client.connect(transport);
 		await run(client);
 	} finally {
 		await client.close();
+		rmSync(cwd, { force: true, recursive: true });
 	}
 }
 

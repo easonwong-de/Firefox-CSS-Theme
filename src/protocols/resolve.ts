@@ -12,11 +12,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { compileCssFile } from "../lib/processor.js";
+import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
 import type {
 	ResolvedThemePayload,
-	StyleTarget,
-	ThemeProtocol,
 	ThemeSourceInfo,
+	ThemeTarget,
 	UserJsPrefValue,
 } from "../types.js";
 import { readPackageJsonName, resolveFfcssDirectory } from "./ffcss.js";
@@ -91,8 +91,6 @@ export async function resolveDirectoryToPayload(
 			}
 		}
 
-		const rootChrome = path.join(sourceDir, "userChrome.css");
-		const rootContent = path.join(sourceDir, "userContent.css");
 		const pkgName = readPackageJsonName(sourceDir);
 		const ignored = new Set([
 			".git",
@@ -102,70 +100,36 @@ export async function resolveDirectoryToPayload(
 			"fxcss-install.json",
 		]);
 
-		if (existsSync(rootChrome) || existsSync(rootContent)) {
-			copyFilteredDirectory(sourceDir, stagingDir, ignored);
-			const protocol: ThemeProtocol = pkgName
-				? "firefox-css-theme"
-				: "raw";
+		for (const [cssDir, protocol] of [
+			[sourceDir, pkgName ? "firefox-css-theme" : "raw"],
+			[path.join(sourceDir, "chrome"), "fxcss"],
+		] as const) {
+			const targets = styleTargets.filter((target) =>
+				existsSync(path.join(cssDir, stylesheetNames[target])),
+			);
+			if (targets.length === 0) continue;
 
-			if (existsSync(rootChrome)) {
-				await compileOrCopyEntry(
-					rootChrome,
-					path.join(stagingDir, "userChrome.css"),
-				);
-			}
-			if (existsSync(rootContent)) {
-				await compileOrCopyEntry(
-					rootContent,
-					path.join(stagingDir, "userContent.css"),
-				);
+			copyFilteredDirectory(cssDir, stagingDir, ignored);
+			if (cssDir === sourceDir) {
+				for (const target of targets) {
+					const filename = stylesheetNames[target];
+					await compileOrCopyEntry(
+						path.join(cssDir, filename),
+						path.join(stagingDir, filename),
+					);
+				}
 			}
 
 			const userJsPrefs = collectRootUserJsPrefs(sourceDir);
 			return {
 				name: baseSource.type === "remote" ? baseSource.repo : pkgName,
-				source: {
-					...baseSource,
-					protocol: protocol,
-					packageName: pkgName,
-				},
-				stagingDir: stagingDir,
-				chromeEntry: existsSync(rootChrome)
-					? "userChrome.css"
+				source: { ...baseSource, protocol, packageName: pkgName },
+				stagingDir,
+				chromeEntry: targets.includes("chrome")
+					? stylesheetNames.chrome
 					: undefined,
-				contentEntry: existsSync(rootContent)
-					? "userContent.css"
-					: undefined,
-				userJsPrefs:
-					Object.keys(userJsPrefs).length > 0
-						? userJsPrefs
-						: undefined,
-				warnings: [],
-				cleanup: () =>
-					rmSync(stagingDir, { recursive: true, force: true }),
-			};
-		}
-
-		const chromeSubDir = path.join(sourceDir, "chrome");
-		const subChrome = path.join(chromeSubDir, "userChrome.css");
-		const subContent = path.join(chromeSubDir, "userContent.css");
-
-		if (existsSync(subChrome) || existsSync(subContent)) {
-			copyFilteredDirectory(chromeSubDir, stagingDir, ignored);
-			const userJsPrefs = collectRootUserJsPrefs(sourceDir);
-			return {
-				name: baseSource.type === "remote" ? baseSource.repo : pkgName,
-				source: {
-					...baseSource,
-					protocol: "fxcss",
-					packageName: pkgName,
-				},
-				stagingDir: stagingDir,
-				chromeEntry: existsSync(subChrome)
-					? "userChrome.css"
-					: undefined,
-				contentEntry: existsSync(subContent)
-					? "userContent.css"
+				contentEntry: targets.includes("content")
+					? stylesheetNames.content
 					: undefined,
 				userJsPrefs:
 					Object.keys(userJsPrefs).length > 0
@@ -178,7 +142,7 @@ export async function resolveDirectoryToPayload(
 		}
 
 		throw new Error(
-			`No userChrome.css, userContent.css, ffcss.yaml, or chrome/ directory found in "${sourceDir}".`,
+			"No userChrome.css, userContent.css, or ffcss.yaml found in the theme directory.",
 		);
 	} catch (error) {
 		rmSync(stagingDir, { recursive: true, force: true });
@@ -186,17 +150,37 @@ export async function resolveDirectoryToPayload(
 	}
 }
 
+/** Writes one stylesheet, or both when the target is `both`. */
+export function stageCssEntries(
+	stagingDir: string,
+	css: string,
+	target: ThemeTarget = "both",
+): Pick<ResolvedThemePayload, "chromeEntry" | "contentEntry"> {
+	const targets = target === "both" ? styleTargets : [target];
+	for (const item of targets) {
+		writeFileSync(
+			path.join(stagingDir, stylesheetNames[item]),
+			css,
+			"utf8",
+		);
+	}
+	return {
+		chromeEntry: targets.includes("chrome")
+			? stylesheetNames.chrome
+			: undefined,
+		contentEntry: targets.includes("content")
+			? stylesheetNames.content
+			: undefined,
+	};
+}
+
 /** Stages a raw CSS string or single CSS file for installation. */
 export function resolveInlineCssPayload(
 	css: string,
-	target: StyleTarget = "chrome",
+	target: ThemeTarget = "both",
 	localPath?: string,
 ): ResolvedThemePayload {
 	const stagingDir = mkdtempSync(path.join(os.tmpdir(), "fct-inline-"));
-	const entryFile =
-		target === "content" ? "userContent.css" : "userChrome.css";
-	writeFileSync(path.join(stagingDir, entryFile), css, "utf8");
-
 	return {
 		source: {
 			type: localPath ? "local" : "inline",
@@ -204,8 +188,7 @@ export function resolveInlineCssPayload(
 			localPath: localPath,
 		},
 		stagingDir: stagingDir,
-		chromeEntry: target === "chrome" ? entryFile : undefined,
-		contentEntry: target === "content" ? entryFile : undefined,
+		...stageCssEntries(stagingDir, css, target),
 		warnings: [],
 		cleanup: () => rmSync(stagingDir, { recursive: true, force: true }),
 	};

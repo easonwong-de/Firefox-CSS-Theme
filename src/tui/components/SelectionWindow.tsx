@@ -1,6 +1,8 @@
 import { Box, type DOMElement, useBoxMetrics } from "ink";
 import { type ReactNode, useRef } from "react";
 
+import { visibleRange } from "../lib/layout.js";
+
 export function SelectionWindow({
 	cursor,
 	paddingX = 0,
@@ -14,11 +16,7 @@ export function SelectionWindow({
 }): React.JSX.Element {
 	const ref = useRef<DOMElement>(null);
 	const { height } = useBoxMetrics(ref);
-	const visible = Math.max(1, height);
-	const offset = Math.max(
-		0,
-		Math.min(cursor - Math.floor(visible / 2), total - visible),
-	);
+	const [offset] = visibleRange(total, cursor, height);
 
 	return (
 		<Box

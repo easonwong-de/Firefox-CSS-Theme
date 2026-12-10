@@ -1,10 +1,9 @@
 import { Box, useInput } from "ink";
 import { useState } from "react";
 
+import type { ThemeRow } from "../../lib/theme-details.js";
 import type { StyleTarget } from "../../types.js";
-import { visibleRange } from "../components/Menu.js";
-import { framePadding, workspaceInset } from "../lib/layout.js";
-import { describeTheme, type ThemeRow } from "../lib/themeInfo.js";
+import { framePadding, visibleRange, workspaceInset } from "../lib/layout.js";
 import type { KeyHintItem, OverviewFocus } from "../types.js";
 import { type ProfileAction, ProfileActions } from "./ProfileActions.js";
 import { ThemePanel } from "./ThemePanel.js";
@@ -25,7 +24,7 @@ export function ThemeBrowser({
 	focus,
 	active,
 	expanded,
-	source,
+	details,
 	footerRows,
 	profileActions,
 	themeActions,
@@ -43,7 +42,7 @@ export function ThemeBrowser({
 	focus: OverviewFocus;
 	active: boolean;
 	expanded: boolean;
-	source?: string;
+	details: [string, string][];
 	footerRows: number;
 	profileActions: ProfileAction[];
 	themeActions: ThemeAction[];
@@ -81,8 +80,6 @@ export function ThemeBrowser({
 			});
 	}
 	const hasHints = hints.length > 0;
-
-	const details = expanded && selected ? describeTheme(selected, source) : [];
 
 	const headerRows = 2 + framePadding(rows);
 	const footerRuleRows = 1 + framePadding(rows);

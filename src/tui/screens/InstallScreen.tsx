@@ -1,13 +1,14 @@
+import { themeSources } from "../../lib/theme-sources.js";
 import { Workspace } from "../components/Workspace.js";
 import type { InstallWorkflow } from "../hooks/useInstall.js";
 import { back, choose, select } from "../lib/keys.js";
-import type { InstallScreenName } from "../types.js";
+import type { InstallScreenName, ScreenFrame } from "../types.js";
 import { InstallForm, type InstallStep } from "./InstallForm.js";
-import type { ScreenFrame } from "./types.js";
 
 const steps: Record<InstallScreenName, InstallStep> = {
 	"wizard-input": "source",
 	"wizard-css": "css",
+	"wizard-variant": "variant",
 	"wizard-target": "target",
 	"wizard-install-options": "mode",
 	"wizard-confirm-replace": "replace",
@@ -23,49 +24,65 @@ export function InstallScreen({
 	workflow: InstallWorkflow;
 }) {
 	const step = steps[name];
-	const { drafts, sourceCursor, targetCursor, modeCursor } = workflow;
+	const { drafts, sourceCursor, sourceFieldOpen, targetCursor, modeCursor } =
+		workflow;
 	const editing = step === "source" || step === "css";
+	const cssField =
+		step === "css" ||
+		(step === "source" &&
+			sourceFieldOpen &&
+			themeSources[sourceCursor].id === "css");
+	const textField = cssField || (step === "source" && sourceFieldOpen);
 	const cursor = editing
 		? sourceCursor
 		: step === "target"
 			? targetCursor
-			: modeCursor;
+			: step === "variant"
+				? workflow.variantCursor
+				: modeCursor;
 
 	const navigation = [
-		editing ? { key: "Esc", label: "Back" } : back,
-		step === "css"
+		textField ? { key: "Esc", label: "Back" } : back,
+		cssField
 			? { key: ["Ctrl+Enter", "Ctrl+S"], label: "Continue" }
 			: step === "source"
 				? { key: "Enter", label: "Continue", shortLabel: "Next" }
 				: choose,
 	];
-	const actions =
-		step === "css"
-			? []
-			: step === "source" && sourceCursor === 3
-				? [{ key: "O", label: "Open" }, select]
-				: [select];
+	const actions = textField ? [] : [select];
 
 	function onSubmit(): void {
-		if (editing) void workflow.submitSource();
+		if (step === "source" && !sourceFieldOpen) workflow.openSourceField();
+		else if (editing) void workflow.submitSource();
+		else if (step === "variant")
+			workflow.chooseVariant(workflow.variantCursor);
 		else if (step === "target") workflow.showInstallOptions();
-		else if (step === "mode" && modeCursor !== 0)
+		else if (step === "mode" && modeCursor === 0)
 			workflow.reviewReplacement();
-		else if (modeCursor === 0) workflow.applyTheme(step === "mode");
+		else if (step === "mode") workflow.applyTheme(true);
+		else if (modeCursor === 0) workflow.applyTheme(false);
 		else workflow.goBack(name);
 	}
 
 	return (
 		<Workspace
 			{...frame}
-			location="Install a theme from:"
+			location={
+				workflow.intent === "preview"
+					? "Preview a theme"
+					: "Install a theme"
+			}
+			locationGap={0}
 			navigation={navigation}
 			actions={actions}
 		>
 			<InstallForm
 				drafts={drafts}
 				sourceCursor={sourceCursor}
+				sourceOpen={sourceFieldOpen || step !== "source"}
 				step={step}
+				targetOptions={workflow.targetOptions}
+				variants={workflow.variants}
 				cursor={cursor}
 				target={
 					step === "mode" || step === "replace"
@@ -78,6 +95,8 @@ export function InstallScreen({
 				onMove={(index) => {
 					workflow.clearError();
 					if (step === "target") workflow.setTargetCursor(index);
+					else if (step === "variant")
+						workflow.setVariantCursor(index);
 					else if (step === "source") workflow.setSourceCursor(index);
 					else workflow.setModeCursor(index);
 				}}
@@ -86,7 +105,6 @@ export function InstallScreen({
 					workflow.setDraft(value);
 				}}
 				onSubmit={onSubmit}
-				onOpenCss={workflow.openCss}
 			/>
 		</Workspace>
 	);

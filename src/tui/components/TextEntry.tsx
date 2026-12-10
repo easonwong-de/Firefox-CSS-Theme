@@ -11,8 +11,11 @@ import {
 import { useMemo, useRef, useState } from "react";
 import stringWidth from "string-width";
 
-import { framePadding, palette, workspaceInset } from "../lib/layout.js";
-import { visibleRange } from "./Menu.js";
+import {
+	textEntryCaretRow,
+	visibleRange,
+	workspaceInset,
+} from "../lib/layout.js";
 import { SelectionWindow } from "./SelectionWindow.js";
 
 const segmenter = new Intl.Segmenter();
@@ -22,27 +25,25 @@ function display(value: string): string {
 }
 
 export function TextEntry({
-	label,
 	example,
 	value,
 	multiline,
 	active,
 	onChange,
 	onSubmit,
-	inline = false,
 	treeOffset,
 	maxLines,
+	last = false,
 }: {
-	label?: string;
 	example?: string;
 	value: string;
 	multiline: boolean;
 	active: boolean;
 	onChange: (value: string) => void;
 	onSubmit?: () => void;
-	inline?: boolean;
 	treeOffset?: number;
 	maxLines?: number;
+	last?: boolean;
 }) {
 	const { columns, rows } = useWindowSize();
 	const editor = useRef<DOMElement>(null);
@@ -64,13 +65,10 @@ export function TextEntry({
 	const lineIndex = multiline ? before.split("\n").length - 1 : 0;
 	const lines = multiline ? value.split("\n") : [value];
 	const treeWidth = treeOffset === undefined ? 0 : 3;
-	const gutter = multiline ? Math.max(2, String(lines.length).length) + 1 : 2;
+	const gutter = multiline ? Math.max(2, String(lines.length).length) + 1 : 0;
 	const width = Math.max(
 		4,
-		columns -
-			(inline
-				? (label?.length ?? 0) + 7
-				: workspaceInset(columns) * 2 + gutter + treeWidth),
+		columns - workspaceInset(columns) * 2 - gutter - treeWidth,
 	);
 	function boundaryAtOrBefore(limit: number): number {
 		for (let idx = boundaries.length - 1; idx >= 0; idx -= 1) {
@@ -160,58 +158,37 @@ export function TextEntry({
 	}
 
 	const [firstVisible] = visibleRange(lines.length, lineIndex, height);
-	if (multiline) {
-		setCursorPosition(
-			active
-				? {
-						x:
-							workspaceInset(columns) +
-							treeWidth +
-							gutter +
-							used +
-							Number(first > 0),
-						y:
-							3 +
-							framePadding(rows) * 2 +
-							(treeOffset ?? 0) +
-							lineIndex -
-							firstVisible,
-					}
-				: undefined,
-		);
-	}
+	setCursorPosition(
+		active
+			? {
+					x:
+						workspaceInset(columns) +
+						treeWidth +
+						gutter +
+						used +
+						Number(first > 0),
+					y: textEntryCaretRow(
+						rows,
+						treeOffset ?? 0,
+						lineIndex,
+						firstVisible,
+					),
+				}
+			: undefined,
+	);
 
-	const editLine = (
+	const editLine = !value ? (
+		<Text dimColor wrap="truncate-end">
+			{example || " "}
+		</Text>
+	) : (
 		<Text wrap="truncate-end">
 			{first > 0 && "…"}
 			{prefix.slice(leading[first]?.index ?? prefix.length)}
-			{!multiline && <Text color={palette.accent}>▏</Text>}
 			{suffix}
-			{multiline && !prefix && !suffix && " "}
+			{!prefix && !suffix && " "}
 		</Text>
 	);
-
-	if (inline) {
-		return (
-			<Box flexShrink={0} aria-role="textbox">
-				<Box flexShrink={0}>
-					<Text bold color={palette.accent}>
-						{"> "}
-						{label}{" "}
-					</Text>
-				</Box>
-				<Box minWidth={0} flexGrow={1} flexBasis={0}>
-					{value ? (
-						editLine
-					) : (
-						<Text dimColor wrap="truncate-end">
-							{example}
-						</Text>
-					)}
-				</Box>
-			</Box>
-		);
-	}
 
 	return (
 		<Box
@@ -231,10 +208,13 @@ export function TextEntry({
 					>
 						<Text dimColor>
 							{treeWidth > 0 &&
-								(idx === firstVisible ? "├─ " : "│  ")}
-							{multiline
-								? `${String(idx + 1).padStart(gutter - 1)} `
-								: "  "}
+								(idx === firstVisible
+									? last
+										? "└─ "
+										: "├─ "
+									: "│  ")}
+							{multiline &&
+								`${String(idx + 1).padStart(gutter - 1)} `}
 						</Text>
 						<Box flexShrink={1} minWidth={0}>
 							{idx === lineIndex ? (

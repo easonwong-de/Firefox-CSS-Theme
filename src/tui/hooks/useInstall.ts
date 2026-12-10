@@ -1,30 +1,26 @@
-import { homedir } from "node:os";
-import { resolve } from "node:path";
-
 import { useEffect, useRef, useState } from "react";
 
+import { createPreviewProfile } from "../../lib/preview.js";
+import { styleTargets, targetLabels } from "../../lib/stylesheets.js";
+import { themeSources, validateSourceKind } from "../../lib/theme-sources.js";
 import {
 	classifyThemeInput,
+	getThemeTargetSelection,
 	resolveThemeInput,
+	selectThemeTarget,
 } from "../../theme-protocols.js";
-import { applyThemePayload, inspectChromeDir } from "../../theme-store.js";
-import type {
-	ProfileInfo,
-	ResolvedThemePayload,
-	StyleTarget,
-} from "../../types.js";
+import { applyThemePayload } from "../../theme-store.js";
+import type { ProfileInfo, ResolvedThemePayload } from "../../types.js";
 import {
 	errorMessage,
 	type Feedback,
 	type FocusEntry,
 } from "../lib/feedback.js";
-import { inspectPayload, validateSourceKind } from "../lib/installSource.js";
-import { targetLabels } from "../lib/utils.js";
+import { startPreviewDir } from "../lib/preview.js";
 import type { InstallScreenName, Navigate } from "../types.js";
 
 export function useInstall({
 	profile,
-	activeTab,
 	feedback,
 	navigate,
 	focusEntry,
@@ -32,7 +28,6 @@ export function useInstall({
 	showOverview,
 }: {
 	profile: ProfileInfo | null;
-	activeTab: StyleTarget;
 	feedback: Feedback;
 	navigate: Navigate;
 	focusEntry: FocusEntry;
@@ -41,26 +36,54 @@ export function useInstall({
 }) {
 	const { setBusy, clearStatus, report, reportError, waitUntilRenderFlush } =
 		feedback;
-	const [modeCursor, setModeCursor] = useState(1);
+	const [intent, setIntent] = useState<"install" | "preview">("install");
+	const [modeCursor, setModeCursor] = useState(0);
 	const [sourceError, setSourceError] = useState<string>();
 	const [targetCursor, setTargetCursor] = useState(0);
-	const [drafts, setDrafts] = useState(["", "", "", ""]);
+	const [drafts, setDrafts] = useState(() => themeSources.map(() => ""));
 	const [sourceCursor, setSourceCursor] = useState(0);
+	const [sourceFieldOpen, setSourceFieldOpen] = useState(false);
 	const prepared = useRef<{
 		payload: ResolvedThemePayload;
-		chooseTargets: boolean;
-		sharedEntry?: string;
+		selection: ReturnType<typeof getThemeTargetSelection>;
 	} | null>(null);
-	useEffect(() => () => prepared.current?.payload.cleanup(), []);
+	const [variantCursor, setVariantCursor] = useState(0);
+	const [variants, setVariants] = useState<string[]>([]);
+	const variantChoice = useRef<{
+		choose: (value: string) => void;
+		cancel: () => void;
+	} | null>(null);
+	const previewing = useRef(false);
+	useEffect(
+		() => () => {
+			variantChoice.current?.cancel();
+			prepared.current?.payload.cleanup();
+		},
+		[],
+	);
+	const source = themeSources[sourceCursor];
+	const sourceScreen = "wizard-input";
 	function navigateToStep(screen: Parameters<Navigate>[0]): void {
 		setSourceError(undefined);
 		navigate(screen);
 	}
 
-	function openWizard(): void {
-		setDrafts(["", "", "", ""]);
+	function openWizard(next: "install" | "preview" = "install"): void {
+		setIntent(next);
+		setDrafts(themeSources.map(() => ""));
 		setSourceCursor(0);
+		setSourceFieldOpen(false);
 		navigateToStep({ name: "wizard-input" });
+	}
+
+	function openSourceField(): void {
+		setSourceError(undefined);
+		setSourceFieldOpen(true);
+	}
+
+	function closeSourceField(): void {
+		setSourceError(undefined);
+		setSourceFieldOpen(false);
 	}
 	function discardPrepared(): void {
 		prepared.current?.payload.cleanup();
@@ -70,43 +93,19 @@ export function useInstall({
 	function applyTheme(append: boolean): void {
 		const installation = prepared.current;
 		if (!profile || !installation) return;
-		const { payload, chooseTargets, sharedEntry } = installation;
+		const { payload, selection } = installation;
 		try {
-			if (
-				append &&
-				inspectChromeDir(profile.path).state === "unmanaged"
-			) {
-				throw new Error(
-					"Unmanaged theme files found. Reopen this profile to manage them first.",
-				);
-			}
+			const target =
+				selection.options[targetCursor] ?? selection.suggested;
 			const { manifest: next, entry } = applyThemePayload(
 				profile.path,
-				chooseTargets
-					? {
-							...payload,
-							source: {
-								...payload.source,
-								targetSelection: sharedEntry
-									? "shared"
-									: "fixed",
-							},
-							chromeEntry:
-								targetCursor === 0
-									? (sharedEntry ?? payload.chromeEntry)
-									: undefined,
-							contentEntry:
-								targetCursor === 1
-									? (sharedEntry ?? payload.contentEntry)
-									: undefined,
-						}
-					: payload,
+				selectThemeTarget(payload, target, selection.sharedEntry),
 				append ? "add" : "install",
 			);
 			discardPrepared();
 			focusEntry(next, entry);
 			showOverview();
-			const locations = (["chrome", "content"] as const)
+			const locations = styleTargets
 				.filter((target) => entry.targets[target])
 				.map((target) => targetLabels[target])
 				.join(" and ");
@@ -122,7 +121,44 @@ export function useInstall({
 		}
 	}
 
+	async function previewPrepared(): Promise<void> {
+		const installation = prepared.current;
+		if (previewing.current || !installation) return;
+		previewing.current = true;
+		const { payload, selection } = installation;
+		const warnings = [...payload.warnings];
+		try {
+			const profileDir = createPreviewProfile((dir) => {
+				applyThemePayload(
+					dir,
+					selectThemeTarget(
+						payload,
+						selection.options[targetCursor] ?? selection.suggested,
+						selection.sharedEntry,
+					),
+					"install",
+				);
+			});
+			discardPrepared();
+			showOverview();
+			const note = ["Preview closed.", ...warnings]
+				.filter(Boolean)
+				.join(" ");
+			await startPreviewDir(profileDir, feedback, note);
+		} catch (error) {
+			reportError("preview the theme", error);
+		} finally {
+			previewing.current = false;
+		}
+	}
+
 	function showInstallOptions(): void {
+		if (intent === "preview") {
+			queueMicrotask(() => {
+				void previewPrepared();
+			});
+			return;
+		}
 		setModeCursor(0);
 		navigateToStep({ name: "wizard-install-options" });
 	}
@@ -131,48 +167,66 @@ export function useInstall({
 		const value = drafts[sourceCursor].trim();
 		if (!value) {
 			setSourceError(
-				sourceCursor === 3
-					? "Open the editor and enter CSS."
-					: "Enter a source.",
+				source.id === "css" ? "Enter CSS." : "Enter a source.",
 			);
 			return;
 		}
-		const source =
-			value === "~"
-				? homedir()
-				: value.startsWith("~/")
-					? resolve(homedir(), value.slice(2))
-					: value;
-		const options =
-			sourceCursor === 3
-				? { css: value, target: activeTab }
-				: { source: source };
+		const css = source.id === "css" ? value : undefined;
+		const sourceValue = css ? undefined : value;
 		let cancelled = false;
 		let payload: ResolvedThemePayload | undefined;
-		clearStatus();
-		setSourceError(undefined);
-		setBusy({
+		const busy = {
 			text: "Checking theme source…",
 			cancel: () => {
 				cancelled = true;
 				setBusy(null);
 			},
-		});
+		};
+		clearStatus();
+		setSourceError(undefined);
+		setBusy(busy);
 		try {
 			await waitUntilRenderFlush();
 			if (cancelled) return;
-			const input = classifyThemeInput(options.source, options.css);
-			validateSourceKind(sourceCursor, source, input.kind);
-			payload = await resolveThemeInput(options);
-			if (cancelled) return;
-			const { chooseTargets, sharedEntry } = inspectPayload(
+			const input = classifyThemeInput(sourceValue, css);
+			validateSourceKind(source, value, input);
+			payload = await resolveThemeInput(
+				{
+					chooseVariant: (names) => {
+						if (cancelled)
+							throw new Error("Installation cancelled.");
+						return new Promise<string>((resolve, reject) => {
+							variantChoice.current = {
+								choose: (value) => {
+									variantChoice.current = null;
+									setBusy(busy);
+									navigateToStep({ name: sourceScreen });
+									resolve(value);
+								},
+								cancel: () => {
+									variantChoice.current = null;
+									cancelled = true;
+									reject(
+										new Error("Installation cancelled."),
+									);
+								},
+							};
+							setVariants(names);
+							setVariantCursor(0);
+							setBusy(null);
+							navigateToStep({ name: "wizard-variant" });
+						});
+					},
+				},
 				input,
-				payload,
 			);
-			prepared.current = { payload, chooseTargets, sharedEntry };
+			if (cancelled) return;
+			const selection = getThemeTargetSelection(input, payload);
+			prepared.current = { payload, selection };
 			payload = undefined;
-			if (chooseTargets) {
-				setTargetCursor(0);
+			if (selection.options.length > 0) {
+				const index = selection.options.indexOf(selection.suggested);
+				setTargetCursor(index < 0 ? 0 : index);
 				navigateToStep({ name: "wizard-target" });
 			} else {
 				showInstallOptions();
@@ -188,23 +242,27 @@ export function useInstall({
 	function goBack(screen: InstallScreenName): void {
 		switch (screen) {
 			case "wizard-css":
+				closeSourceField();
 				navigateToStep({ name: "wizard-input" });
 				break;
 			case "wizard-input":
-				navigateToStep({ name: "list" });
+				if (sourceFieldOpen) closeSourceField();
+				else navigateToStep({ name: "list" });
+				break;
+			case "wizard-variant":
+				variantChoice.current?.cancel();
+				navigateToStep({ name: sourceScreen });
 				break;
 			case "wizard-target":
 				discardPrepared();
-				navigateToStep({
-					name: sourceCursor === 3 ? "wizard-css" : "wizard-input",
-				});
+				navigateToStep({ name: sourceScreen });
 				break;
 			case "wizard-install-options":
-				if (prepared.current?.chooseTargets)
+				if (prepared.current?.selection.options.length)
 					navigateToStep({ name: "wizard-target" });
 				else {
 					discardPrepared();
-					navigateToStep({ name: "wizard-input" });
+					navigateToStep({ name: sourceScreen });
 				}
 				break;
 			case "wizard-confirm-replace":
@@ -213,21 +271,24 @@ export function useInstall({
 		}
 	}
 
-	const installation = prepared.current;
-	const target: StyleTarget = installation?.chooseTargets
-		? targetCursor === 0
-			? "chrome"
-			: "content"
-		: installation?.payload.chromeEntry
-			? "chrome"
-			: "content";
+	const selection = prepared.current?.selection;
+	const targetOptions = selection?.options ?? [];
+	const target = targetOptions[targetCursor] ?? selection?.suggested;
 
 	return {
+		intent,
 		drafts,
 		sourceCursor,
+		sourceFieldOpen,
 		targetCursor,
 		modeCursor,
 		target,
+		targetOptions,
+		variants,
+		variantCursor,
+		setVariantCursor,
+		chooseVariant: (index: number) =>
+			variantChoice.current?.choose(variants[index]),
 		sourceError,
 		clearError: () => setSourceError(undefined),
 		setDraft: (value: string) =>
@@ -237,6 +298,7 @@ export function useInstall({
 				),
 			),
 		setSourceCursor,
+		openSourceField,
 		setTargetCursor,
 		setModeCursor,
 		openWizard,
@@ -244,9 +306,8 @@ export function useInstall({
 		submitSource,
 		showInstallOptions,
 		applyTheme,
-		openCss: () => navigateToStep({ name: "wizard-css" }),
 		reviewReplacement: () => {
-			setModeCursor(1);
+			setModeCursor(0);
 			navigateToStep({ name: "wizard-confirm-replace" });
 		},
 	};

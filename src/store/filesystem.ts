@@ -9,18 +9,20 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
 import type {
 	InstalledThemeEntry,
-	StyleTarget,
 	ThemeMetaManifest,
 	UserJsPrefValue,
 } from "../types.js";
 import {
 	createEmptyManifest,
 	FXCSS_META_FILENAME,
+	getBackupDir,
 	getChromeDir,
 	getThemesForTarget,
 	getThemesStorageDir,
+	inspectChromeDir,
 	MANAGED_DIR_NAME,
 	META_FILENAME,
 	THEMES_SUBDIR,
@@ -76,13 +78,8 @@ export function regenerateRootStylesheets(
 	const chromeDir = getChromeDir(profileDir);
 	mkdirSync(chromeDir, { recursive: true });
 
-	const targets: Array<{ target: StyleTarget; filename: string }> = [
-		{ target: "chrome", filename: "userChrome.css" },
-		{ target: "content", filename: "userContent.css" },
-	];
-
-	for (const { target, filename } of targets) {
-		const outPath = path.join(chromeDir, filename);
+	for (const target of styleTargets) {
+		const outPath = path.join(chromeDir, stylesheetNames[target]);
 		const enabledThemes = getThemesForTarget(manifest, target).filter(
 			({ binding }) => binding.enabled,
 		);
@@ -108,6 +105,15 @@ export function regenerateRootStylesheets(
 	}
 }
 
+export function saveThemeSetup(
+	profileDir: string,
+	manifest: ThemeMetaManifest,
+): void {
+	writeMetaManifest(profileDir, manifest);
+	regenerateRootStylesheets(profileDir, manifest);
+	syncUserJsPreferences(profileDir, manifest);
+}
+
 /** Erases existing chrome contents and initialises an empty manifest. */
 export function eraseChromeDir(profileDir: string): ThemeMetaManifest {
 	const chromeDir = getChromeDir(profileDir);
@@ -116,7 +122,55 @@ export function eraseChromeDir(profileDir: string): ThemeMetaManifest {
 	return ensureEmptyManifest(profileDir);
 }
 
-/** Initialises an empty manifest when chrome is empty or absent. */
+function backupDestination(profileDir: string, name: string): string {
+	const root = getBackupDir(profileDir);
+	mkdirSync(root, { recursive: true });
+	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+	let dest = path.join(root, `${stamp}-${name}`);
+	let suffix = 2;
+	while (existsSync(dest)) {
+		dest = path.join(root, `${stamp}-${name}-${suffix}`);
+		suffix += 1;
+	}
+	return dest;
+}
+
+/**
+ * Moves unmanaged chrome/ files into the backup folder and initialises an empty
+ * manifest.
+ */
+export function backupUnmanagedChrome(profileDir: string): {
+	manifest: ThemeMetaManifest;
+	backupPath: string;
+} {
+	requireUnmanagedChrome(profileDir);
+	const chromeDir = getChromeDir(profileDir);
+	const backupPath = backupDestination(profileDir, "chrome");
+	mkdirSync(backupPath, { recursive: true });
+	const ignored = new Set([".DS_Store", MANAGED_DIR_NAME, META_FILENAME]);
+	for (const entryName of readdirSync(chromeDir)) {
+		if (ignored.has(entryName)) continue;
+		renameSync(
+			path.join(chromeDir, entryName),
+			path.join(backupPath, entryName),
+		);
+	}
+	return { manifest: ensureEmptyManifest(profileDir), backupPath };
+}
+
+/** Moves a stored theme directory into the backup folder. */
+export function backupThemeDir(
+	profileDir: string,
+	themeId: string,
+): string | undefined {
+	const themeDir = path.join(getThemesStorageDir(profileDir), themeId);
+	if (!existsSync(themeDir)) return undefined;
+	const backupPath = backupDestination(profileDir, themeId);
+	renameSync(themeDir, backupPath);
+	return backupPath;
+}
+
+/** Writes an empty manifest and enables Firefox's legacy stylesheet preference. */
 export function ensureEmptyManifest(profileDir: string): ThemeMetaManifest {
 	mkdirSync(getChromeDir(profileDir), { recursive: true });
 	const manifest = createEmptyManifest();
@@ -141,6 +195,7 @@ function findEntryFileInDir(
  * the initial firefox-css-theme.json manifest.
  */
 export function adoptUnmanagedChrome(profileDir: string): ThemeMetaManifest {
+	requireUnmanagedChrome(profileDir);
 	const chromeDir = getChromeDir(profileDir);
 	const themeId = "custom-theme-0";
 	const destThemeDir = path.join(getThemesStorageDir(profileDir), themeId);
@@ -206,8 +261,12 @@ export function adoptUnmanagedChrome(profileDir: string): ThemeMetaManifest {
 		themes: [newEntry],
 	};
 
-	writeMetaManifest(profileDir, manifest);
-	regenerateRootStylesheets(profileDir, manifest);
-	syncUserJsPreferences(profileDir, manifest);
+	saveThemeSetup(profileDir, manifest);
 	return manifest;
+}
+
+function requireUnmanagedChrome(profileDir: string): void {
+	if (inspectChromeDir(profileDir).state !== "unmanaged") {
+		throw new Error("No unmanaged files found in chrome/.");
+	}
 }

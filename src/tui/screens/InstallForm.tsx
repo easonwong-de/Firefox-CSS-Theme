@@ -1,32 +1,26 @@
 import { Box, Text, useInput } from "ink";
 
-import type { StyleTarget } from "../../types.js";
+import { targetLabels } from "../../lib/stylesheets.js";
+import { themeSources } from "../../lib/theme-sources.js";
+import type { ThemeTarget } from "../../types.js";
+import { QuestionSection } from "../components/QuestionTree.js";
 import { TextEntry } from "../components/TextEntry.js";
-import { framePadding, palette, terminalText } from "../lib/layout.js";
-import { targetLabels } from "../lib/utils.js";
+import { framePadding } from "../lib/layout.js";
 
-const installSources = [
-	{ label: "GitHub repo", example: "owner/repo" },
-	{ label: "URL", example: "https://gist.github.com/owner/id" },
-	{ label: "Local folder/file", example: process.cwd() },
-	{ label: "CSS (write-in)", example: "" },
-];
+export type InstallStep =
+	"source" | "css" | "variant" | "target" | "mode" | "replace";
 
-export type InstallStep = "source" | "css" | "target" | "mode" | "replace";
+const targetLabel = (target: ThemeTarget) =>
+	target === "both" ? "both" : targetLabels[target];
 
 const choices = {
-	target: {
-		title: "Choose target:",
-		items: [targetLabels.chrome, targetLabels.content],
-		shortItems: [targetLabels.chrome, targetLabels.content],
-	},
 	mode: {
-		title: "Append or replace:",
-		items: ["Append to existing setup", "Replace all installed themes"],
-		shortItems: ["Append", "Replace all themes"],
+		title: "Choose an installation mode",
+		items: ["Overwrite all existing themes", "Append to existing setup"],
+		shortItems: ["Overwrite", "Append"],
 	},
 	replace: {
-		title: "Replace all installed themes?",
+		title: "Overwrite all existing themes?",
 		items: ["Replace and install", "Cancel"],
 		shortItems: ["Replace", "Cancel"],
 	},
@@ -35,183 +29,158 @@ const choices = {
 export function InstallForm({
 	drafts,
 	sourceCursor,
+	sourceOpen,
 	step,
 	cursor,
 	target,
+	targetOptions,
+	variants = [],
 	rows,
 	hasNotice,
 	active,
 	onMove,
 	onChange,
 	onSubmit,
-	onOpenCss,
 }: {
 	drafts: string[];
 	sourceCursor: number;
+	sourceOpen: boolean;
 	step: InstallStep;
 	cursor: number;
-	target?: StyleTarget;
+	target?: ThemeTarget;
+	targetOptions: readonly ThemeTarget[];
+	variants?: readonly string[];
 	rows: number;
 	hasNotice: boolean;
 	active: boolean;
 	onMove: (index: number) => void;
 	onChange: (value: string) => void;
 	onSubmit: () => void;
-	onOpenCss: () => void;
 }) {
 	const editingCss = step === "css";
 	const choosing = step !== "source" && !editingCss;
+	const pickingSource = step === "source" && !sourceOpen;
 	const padding = framePadding(rows);
+	const source = themeSources[sourceCursor];
+	const css = source.id === "css";
+	const targetItems = targetOptions.map(targetLabel);
+	const targetShortItems = targetOptions.map((item) =>
+		item === "both" ? "both" : item === "chrome" ? "Chrome" : "Content",
+	);
+	const showSettledTarget =
+		Boolean(target) && step !== "target" && targetOptions.length > 0;
+	const option =
+		step === "target"
+			? {
+					title: "Choose installation target",
+					items: targetItems,
+					shortItems: targetShortItems,
+				}
+			: step === "variant"
+				? {
+						title: "Choose a theme variant",
+						items: [...variants],
+						shortItems: [...variants],
+					}
+				: choosing
+					? choices[step]
+					: undefined;
 	useInput(
-		(input, key) => {
+		(_input, key) => {
 			if (key.upArrow || (choosing && key.leftArrow))
 				onMove(Math.max(0, cursor - 1));
 			else if (key.downArrow || (choosing && key.rightArrow))
-				onMove(Math.min(choosing ? 1 : 3, cursor + 1));
-			else if (choosing && key.return) onSubmit();
-			else if (
-				!choosing &&
-				sourceCursor === 3 &&
-				(key.return || input.toLowerCase() === "o")
-			)
-				onOpenCss();
+				onMove(
+					Math.min(
+						(option?.items.length ?? themeSources.length) - 1,
+						cursor + 1,
+					),
+				);
+			else if ((choosing || pickingSource) && key.return) onSubmit();
 		},
-		{ isActive: active && !editingCss },
+		{ isActive: active && (pickingSource || choosing) },
 	);
 
 	const sourceStep = step === "source";
-	const css = sourceCursor === 3 && !sourceStep;
-	const option = choosing ? choices[step] : undefined;
+	const wantsField = editingCss || (sourceStep && sourceOpen);
+	const editorActive = active && wantsField;
 	const bodyRows = rows - 6 - padding * 3 - Number(hasNotice);
-	const compact = !sourceStep && bodyRows < 12;
-	const sourceRows = compact ? 2 : 4;
-	const treeGap = compact ? 0 : padding;
-	const inlineTarget = compact && bodyRows < 7;
-	const targetRows = target && !inlineTarget ? 2 : 0;
-	const optionRows = option ? (compact ? 2 : 3 + treeGap * 2) : 0;
-	const editorRows = Math.max(
-		1,
-		bodyRows - sourceRows - targetRows - optionRows - treeGap,
+	const compact = sourceStep ? bodyRows < 6 : bodyRows < 12;
+	const later = showSettledTarget || Boolean(option);
+	const root = compact ? 0 : 1;
+	const sourceItems = compact ? 1 : themeSources.length;
+	const sourceHeading = compact ? 0 : 1;
+	let connector = !compact && (wantsField || later) ? 1 : 0;
+	const settledRows =
+		showSettledTarget && !compact
+			? 1 + targetItems.length + (option ? 1 : 0)
+			: showSettledTarget
+				? 1
+				: 0;
+	const optionRows = option ? (compact ? 1 : 1 + option.items.length) : 0;
+	let editorRows = Math.max(
+		0,
+		bodyRows -
+			root -
+			sourceHeading -
+			sourceItems -
+			connector -
+			settledRows -
+			optionRows,
 	);
+	const showEditor = wantsField && editorRows > 0;
+	if (wantsField && !showEditor && !later) connector = 0;
+	if (!showEditor) editorRows = 0;
+	const sourceContinues = connector > 0;
+	const editorLast = showEditor && !later;
+	const treeOffset =
+		root + sourceHeading + sourceItems + (showEditor ? connector : 0);
 
 	return (
 		<Box flexDirection="column" flexShrink={0}>
-			<Box
-				paddingX={1}
-				flexDirection={compact ? "row" : "column"}
-				flexWrap={compact ? "wrap" : "nowrap"}
-			>
-				{installSources.map(({ label, example }, index) => {
-					const selected = index === sourceCursor;
-					const draft = drafts[index];
-					if (sourceStep && selected && index !== 3) {
-						return (
-							<TextEntry
-								key={label}
-								label={label}
-								example={example}
-								value={draft}
-								multiline={false}
-								inline
-								active={active}
-								onChange={onChange}
-								onSubmit={onSubmit}
-							/>
-						);
-					}
-					return (
-						<Box key={label} width={compact ? "50%" : undefined}>
-							<Text
-								bold={sourceStep && selected}
-								color={
-									sourceStep && selected
-										? palette.accent
-										: undefined
-								}
-								wrap="truncate-end"
-							>
-								{sourceStep ? (
-									selected ? (
-										"> "
-									) : (
-										"  "
-									)
-								) : selected ? (
-									<Text color={palette.ok}>✓ </Text>
-								) : (
-									"  "
-								)}
-								{label}
-								{index !== 3 && draft && !compact && (
-									<Text dimColor> {terminalText(draft)}</Text>
-								)}
-							</Text>
-						</Box>
-					);
-				})}
-			</Box>
-			{css && (
-				<>
-					{treeGap > 0 && <Text dimColor>│</Text>}
-					<TextEntry
-						value={drafts[3]}
-						multiline
-						active={editingCss && active}
-						onChange={onChange}
-						onSubmit={onSubmit}
-						treeOffset={sourceRows + treeGap}
-						maxLines={editorRows}
-					/>
-				</>
+			{!compact && <Text dimColor>│</Text>}
+			<QuestionSection
+				title="Choose a source"
+				items={themeSources.map(({ label }) => label)}
+				cursor={sourceCursor}
+				settled={sourceOpen || !sourceStep}
+				continued={sourceContinues}
+				compact={compact}
+			/>
+			{showEditor && (
+				<TextEntry
+					key={source.label}
+					value={drafts[sourceCursor]}
+					example={sourceStep ? source.example : undefined}
+					multiline={css}
+					active={editorActive}
+					onChange={onChange}
+					onSubmit={onSubmit}
+					treeOffset={compact ? undefined : treeOffset}
+					maxLines={css ? editorRows : 1}
+					last={editorLast}
+				/>
 			)}
-			{target && !inlineTarget && (
-				<Box marginBottom={1}>
-					<Text>
-						<Text dimColor>├─ </Text>
-						<Text color={palette.ok}>✓ </Text>
-						{targetLabels[target]}
-					</Text>
-				</Box>
+			{showEditor && later && !compact && <Text dimColor>│</Text>}
+			{showSettledTarget && target && (
+				<QuestionSection
+					title="Choose installation target"
+					items={compact ? targetShortItems : targetItems}
+					cursor={targetOptions.indexOf(target)}
+					settled
+					continued={Boolean(option) && !compact}
+					compact={compact}
+				/>
 			)}
 			{option && (
-				<>
-					{treeGap > 0 && <Text dimColor>│</Text>}
-					<Text bold wrap="truncate-end">
-						<Text dimColor>└─ </Text>
-						{option.title}
-						{target && inlineTarget && (
-							<Text dimColor> · {targetLabels[target]}</Text>
-						)}
-					</Text>
-					<Box
-						flexDirection={compact ? "row" : "column"}
-						paddingX={3}
-						marginTop={treeGap}
-						gap={compact ? 2 : 0}
-					>
-						{(compact ? option.shortItems : option.items).map(
-							(label, index) => (
-								<Box
-									key={label}
-									aria-role="button"
-									aria-state={{ selected: cursor === index }}
-								>
-									<Text
-										bold={cursor === index}
-										color={
-											cursor === index
-												? palette.accent
-												: undefined
-										}
-									>
-										{cursor === index ? "> " : "  "}
-										{label}
-									</Text>
-								</Box>
-							),
-						)}
-					</Box>
-				</>
+				<QuestionSection
+					title={option.title}
+					items={compact ? option.shortItems : option.items}
+					cursor={cursor}
+					settled={false}
+					continued={false}
+					compact={compact}
+				/>
 			)}
 		</Box>
 	);

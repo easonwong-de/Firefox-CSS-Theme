@@ -8,15 +8,18 @@ import { useInstall } from "./hooks/useInstall.js";
 import { useNavigationKeys } from "./hooks/useNavigationKeys.js";
 import { useProfiles } from "./hooks/useProfiles.js";
 import { useThemes } from "./hooks/useThemes.js";
-import { minimumTerminal } from "./lib/layout.js";
+import { isTerminalTooSmall } from "./lib/layout.js";
 import { HelpScreen } from "./screens/Help.js";
 import { InstallScreen } from "./screens/InstallScreen.js";
 import { ManageFilesScreen } from "./screens/ManageFiles.js";
 import { OverviewScreen } from "./screens/Overview.js";
 import { ProfilesScreen } from "./screens/Profiles.js";
 import { RemoveThemeScreen } from "./screens/RemoveTheme.js";
-import type { ScreenFrame } from "./screens/types.js";
-import { isInstallScreen, type ScreenState } from "./types.js";
+import {
+	isInstallScreen,
+	type ScreenFrame,
+	type ScreenState,
+} from "./types.js";
 
 function TuiApp({ version }: { version: string }) {
 	const { columns, rows } = useWindowSize();
@@ -38,7 +41,6 @@ function TuiApp({ version }: { version: string }) {
 	);
 	const install = useInstall({
 		profile,
-		activeTab: themes.activeTab,
 		feedback,
 		navigate,
 		focusEntry: themes.focusEntry,
@@ -65,8 +67,6 @@ function TuiApp({ version }: { version: string }) {
 			install.goBack(screen.name);
 		} else if (screen.name === "help") {
 			setScreen(screen.from);
-		} else if (screen.name === "confirm-erase") {
-			navigate({ name: "unmanaged-prompt" });
 		} else if (screen.name === "confirm-remove") {
 			navigate({ name: "list" });
 		} else if (
@@ -78,14 +78,16 @@ function TuiApp({ version }: { version: string }) {
 		}
 	}
 
-	const tooSmall =
-		columns < minimumTerminal.columns || rows < minimumTerminal.rows;
+	const tooSmall = isTerminalTooSmall(columns, rows);
 	useNavigationKeys({
 		screen,
 		setScreen,
 		busy,
 		tooSmall,
 		expanded: Boolean(themes.expandedThemeId),
+		editing:
+			screen.name === "wizard-css" ||
+			(screen.name === "wizard-input" && install.sourceFieldOpen),
 		closeDetails: () => themes.setExpandedThemeId(undefined),
 		goBack,
 	});
@@ -98,7 +100,7 @@ function TuiApp({ version }: { version: string }) {
 				(screen.name === "wizard-confirm-replace"
 					? {
 							type: "warning",
-							text: "Replaces all files in chrome/ across both tabs.",
+							text: "Overwrites all existing themes across both tabs.",
 						}
 					: null));
 	const frame: ScreenFrame = {
@@ -128,22 +130,13 @@ function TuiApp({ version }: { version: string }) {
 				workflow={install}
 			/>
 		);
-	if (screen.name === "unmanaged-prompt" || screen.name === "confirm-erase") {
-		const confirming = screen.name === "confirm-erase";
+	if (screen.name === "unmanaged-prompt") {
 		return (
 			<ManageFilesScreen
 				frame={frame}
 				themes={themes}
-				confirming={confirming}
-				cursor={confirming ? confirmCursor : picker.unmanagedCursor}
-				onCursor={
-					confirming ? setConfirmCursor : picker.setUnmanagedCursor
-				}
-				onReview={() => {
-					setConfirmCursor(1);
-					navigate({ name: "confirm-erase" });
-				}}
-				onCancel={goBack}
+				cursor={picker.unmanagedCursor}
+				onCursor={picker.setUnmanagedCursor}
 				report={feedback.report}
 			/>
 		);
@@ -152,13 +145,12 @@ function TuiApp({ version }: { version: string }) {
 		const item = themes.tabItems.find(
 			({ entry }) => entry.id === screen.themeId,
 		);
-		if (item)
+		if (item && profile)
 			return (
 				<RemoveThemeScreen
 					frame={frame}
 					item={item}
-					profilePath={profile?.path}
-					target={themes.activeTab}
+					profilePath={profile.path}
 					cursor={confirmCursor}
 					onCursor={setConfirmCursor}
 					onRemove={() =>
@@ -175,6 +167,7 @@ function TuiApp({ version }: { version: string }) {
 				themes={themes}
 				profile={profile}
 				onInstall={install.openWizard}
+				onPreviewTheme={() => install.openWizard("preview")}
 				feedback={feedback}
 				onRemove={(themeId) => {
 					setConfirmCursor(1);

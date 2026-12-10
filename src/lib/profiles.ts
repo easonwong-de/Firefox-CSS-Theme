@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { cancel, isCancel, select } from "@clack/prompts";
+import { select } from "@clack/prompts";
 
 import type { ProfileInfo } from "../types.js";
+import { canPrompt, promptValue } from "./prompts.js";
 
 /**
  * Discovers the platform-specific directory where Firefox configuration and
@@ -90,7 +91,32 @@ export function listProfiles(customConfigDir?: string): ProfileInfo[] {
 
 /** Resolves a registered Firefox profile name to its filesystem directory path. */
 export function getProfileDir(profileName: string): string {
-	const profiles = listProfiles();
+	return findProfile(profileName, listProfiles()).path;
+}
+
+/** Resolves a 1-based profile number from `list --profile`. */
+export function resolveProfileNumber(
+	selector: string,
+	profiles = listProfiles(),
+): ProfileInfo {
+	if (!/^[1-9]\d*$/.test(selector)) {
+		throw new Error(
+			"Use a profile number. Run `list --profile` to see profile numbers.",
+		);
+	}
+	const profile = profiles[Number(selector) - 1];
+	if (!profile) {
+		throw new Error(
+			`Profile ${selector} not found. Run \`list --profile\` to see profile numbers.`,
+		);
+	}
+	return profile;
+}
+
+export function findProfile(
+	profileName: string,
+	profiles: ProfileInfo[],
+): ProfileInfo {
 	const matchedProfile = profiles.find(
 		(profile) => profile.name === profileName,
 	);
@@ -102,7 +128,7 @@ export function getProfileDir(profileName: string): string {
 			`Profile "${profileName}" not found. Available profiles: ${availableProfileNames || "none"}`,
 		);
 	}
-	return matchedProfile.path;
+	return matchedProfile;
 }
 
 export interface SelectProfileOptions {
@@ -133,11 +159,11 @@ export async function selectProfile(
 	if (!firstProfile) throw new Error("No Firefox profile detected.");
 	if (availableProfiles.length === 1) return firstProfile.name;
 
-	if (!process.stdin.isTTY || !process.stdout.isTTY) {
+	if (!canPrompt()) {
 		if (options.includeTemp) return "temporary";
 		const profileNames = profiles.map((profile) => profile.name).join(", ");
 		throw new Error(
-			`Multiple Firefox profiles detected (${profileNames}). Specify the target profile with -p, --profile <name>.`,
+			`Multiple Firefox profiles detected (${profileNames}). Specify the target profile with -p, --profile <number>.`,
 		);
 	}
 
@@ -156,10 +182,17 @@ export async function selectProfile(
 		initialValue: initialValue,
 	});
 
-	if (isCancel(selected)) {
-		cancel("Operation cancelled.");
-		process.exit(130);
-	}
+	return promptValue(selected);
+}
 
-	return selected as string;
+export async function resolveTargetProfile(
+	profileNumber?: string,
+): Promise<ProfileInfo> {
+	const profiles = listProfiles();
+	if (profileNumber) return resolveProfileNumber(profileNumber, profiles);
+
+	const fallback =
+		profiles.find((profile) => profile.isDefault) ?? profiles[0];
+	if (!fallback) throw new Error("No Firefox profile detected.");
+	return fallback;
 }

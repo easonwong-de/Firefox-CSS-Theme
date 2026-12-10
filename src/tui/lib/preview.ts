@@ -1,11 +1,10 @@
 import { rmSync } from "node:fs";
 
-import { preparePreviewProfileDir } from "../../commands/preview.js";
-import { firefoxManager } from "../../lib/firefox.js";
+import { preparePreviewProfileDir, runPreview } from "../../lib/preview.js";
 import type { Feedback } from "./feedback.js";
 
-export function startPreview(
-	profilePath: string,
+async function launchPreview(
+	profileDir: string | (() => string),
 	{
 		setBusy,
 		clearStatus,
@@ -13,60 +12,66 @@ export function startPreview(
 		reportError,
 		waitUntilRenderFlush,
 	}: Feedback,
-): void {
+	done: string,
+	action: string,
+): Promise<void> {
 	const controller = new AbortController();
-	const closeRequested = new Promise<void>((resolve) =>
-		controller.signal.addEventListener("abort", () => resolve(), {
-			once: true,
-		}),
-	);
-	const stop = () => {
-		controller.abort();
-		setBusy({ text: "Closing preview…" });
+	const controls = {
+		cancel: () => {
+			controller.abort();
+			setBusy({ text: "Closing preview…", ...controls });
+		},
+		cancelLabel: "Stop preview",
 	};
-	const controls = { cancel: stop, cancelLabel: "Stop preview" };
+	const onClosing = () => setBusy({ text: "Closing preview…", ...controls });
+	let dir = typeof profileDir === "string" ? profileDir : undefined;
+	let started = false;
+
 	clearStatus();
 	setBusy({ text: "Opening a temporary Firefox preview…", ...controls });
-
-	const run = async () => {
-		let dir: string | undefined;
-		try {
-			await waitUntilRenderFlush();
-			if (controller.signal.aborted) {
-				report("Preview cancelled.");
-				return;
-			}
-			dir = preparePreviewProfileDir(profilePath);
-			await firefoxManager.initialiseBrowser(
-				undefined,
-				undefined,
-				false,
-				false,
-				dir,
-			);
-			if (!controller.signal.aborted) {
+	try {
+		await waitUntilRenderFlush();
+		if (controller.signal.aborted) {
+			report("Preview cancelled.");
+			return;
+		}
+		dir = typeof profileDir === "function" ? profileDir() : profileDir;
+		started = true;
+		await runPreview({
+			profileDir: dir,
+			signal: controller.signal,
+			onOpen: () =>
 				setBusy({
 					text: "Preview open in a separate Firefox window.",
 					...controls,
-				});
-				await Promise.race([
-					closeRequested,
-					firefoxManager.waitForWindowClose(),
-				]);
-			}
-			setBusy({ text: "Closing preview…" });
-			report("Preview closed.");
-		} catch (error) {
-			reportError("open the Firefox preview", error);
-		} finally {
-			try {
-				await firefoxManager.terminateBrowser();
-				if (dir) rmSync(dir, { recursive: true, force: true });
-			} catch (error) {
-				reportError("finish closing the preview", error);
-			}
-			setBusy(null);
-		}
-	};
-	void run();
+				}),
+			onClosing,
+		});
+		report(done);
+	} catch (error) {
+		reportError(action, error);
+	} finally {
+		if (dir && !started) rmSync(dir, { recursive: true, force: true });
+		setBusy(null);
+	}
+}
+
+export function startPreview(
+	profilePath: string,
+	feedback: Feedback,
+): Promise<void> {
+	return launchPreview(
+		() => preparePreviewProfileDir(profilePath),
+		feedback,
+		"Preview closed.",
+		"preview the Firefox setup",
+	);
+}
+
+export function startPreviewDir(
+	profileDir: string,
+	feedback: Feedback,
+	done = "Preview closed.",
+): Promise<void> {
+	return launchPreview(profileDir, feedback, done, "preview the theme");
 }

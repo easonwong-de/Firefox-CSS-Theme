@@ -187,9 +187,19 @@ export async function resolveFfcssDirectory(
 		: [];
 	let selectedVariant = options.variant;
 	if (variantKeys.length > 0 && !selectedVariant) {
-		selectedVariant = options.chooseVariant
-			? await options.chooseVariant(variantKeys)
-			: variantKeys[0];
+		selectedVariant =
+			options.chooseVariant && variantKeys.length > 1
+				? await options.chooseVariant(variantKeys)
+				: variantKeys[0];
+	}
+
+	if (
+		selectedVariant !== undefined &&
+		!variantKeys.includes(selectedVariant)
+	) {
+		throw new Error(
+			`Unknown theme variant "${selectedVariant}". Available variants: ${variantKeys.join(", ") || "none"}.`,
+		);
 	}
 
 	const variantOverride =

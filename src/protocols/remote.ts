@@ -1,5 +1,4 @@
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -10,25 +9,36 @@ import {
 import os from "node:os";
 import path from "node:path";
 
+import { parse } from "postcss";
 import { extract } from "tar";
 
+import { stylesheetNames } from "../lib/stylesheets.js";
 import type {
 	ResolvedThemePayload,
 	StyleTarget,
 	ThemeSourceInfo,
+	ThemeTarget,
 } from "../types.js";
 import {
 	classifyThemeInput,
-	type GistSpec,
 	type GitHubSpec,
-	parseGistSpec,
 	parseGitHubSpec,
 	type ResolveThemeOptions,
 } from "./inputs.js";
 import {
 	resolveDirectoryToPayload,
 	resolveInlineCssPayload,
+	stageCssEntries,
 } from "./resolve.js";
+import { getThemeTargetSelection, selectThemeTarget } from "./targets.js";
+
+function cssTarget(fileName: string, requested?: StyleTarget): ThemeTarget {
+	if (requested) return requested;
+	const lower = fileName.toLowerCase();
+	if (lower === stylesheetNames.content.toLowerCase()) return "content";
+	if (lower === stylesheetNames.chrome.toLowerCase()) return "chrome";
+	return "both";
+}
 
 function normaliseRemoteDate(value?: string | null): string | undefined {
 	if (!value) return undefined;
@@ -129,83 +139,6 @@ export async function resolveRemoteGitHubTheme(
 	}
 }
 
-/** Downloads a GitHub Gist and resolves its theme files. */
-export async function resolveRemoteGistTheme(
-	spec: GistSpec,
-	options: ResolveThemeOptions = {},
-): Promise<ResolvedThemePayload> {
-	const response = await fetch(
-		`https://api.github.com/gists/${encodeURIComponent(spec.gistId)}`,
-		{ headers: { "User-Agent": "firefox-css-theme" } },
-	);
-	if (!response.ok) {
-		throw new Error(
-			`Failed to fetch theme source (${response.status} ${response.statusText}).`,
-		);
-	}
-
-	const gistJson = (await response.json()) as {
-		html_url?: string;
-		updated_at?: string;
-		owner?: { login?: string };
-		history?: Array<{ version?: string; committed_at?: string }>;
-		files?: Record<string, { filename?: string; content?: string }>;
-	};
-
-	const workDir = mkdtempSync(path.join(os.tmpdir(), "fct-gist-"));
-	try {
-		const files = Object.values(gistJson.files || {});
-		for (const file of files) {
-			if (!file.filename || typeof file.content !== "string") continue;
-			writeFileSync(
-				path.join(workDir, path.basename(file.filename)),
-				file.content,
-				"utf8",
-			);
-		}
-
-		const hasStandardEntry =
-			existsSync(path.join(workDir, "userChrome.css")) ||
-			existsSync(path.join(workDir, "userContent.css")) ||
-			existsSync(path.join(workDir, "ffcss.yaml")) ||
-			existsSync(path.join(workDir, "ffcss.yml"));
-
-		if (!hasStandardEntry) {
-			const cssFile = files.find((f) =>
-				f.filename?.toLowerCase().endsWith(".css"),
-			);
-			if (cssFile?.filename && typeof cssFile.content === "string") {
-				const targetEntry =
-					options.target === "content"
-						? "userContent.css"
-						: "userChrome.css";
-				writeFileSync(
-					path.join(workDir, targetEntry),
-					cssFile.content,
-					"utf8",
-				);
-			}
-		}
-
-		const owner = spec.owner || gistJson.owner?.login;
-		const displayRepo = owner
-			? `${owner}/${spec.gistId}`
-			: `gist/${spec.gistId}`;
-		return await resolveDirectoryToPayload(workDir, options, {
-			type: "remote",
-			repo: displayRepo,
-			repoUrl:
-				gistJson.html_url || `https://gist.github.com/${displayRepo}`,
-			commit: gistJson.history?.[0]?.version,
-			remoteUpdatedAt: normaliseRemoteDate(
-				gistJson.history?.[0]?.committed_at ?? gistJson.updated_at,
-			),
-		});
-	} finally {
-		rmSync(workDir, { recursive: true, force: true });
-	}
-}
-
 /** Fetches a raw CSS theme URL into a staged payload. */
 export async function resolveRemoteUrlTheme(
 	rawUrl: string,
@@ -221,19 +154,11 @@ export async function resolveRemoteUrlTheme(
 	}
 
 	const parsedUrl = new URL(rawUrl);
-	const fileName = path.basename(parsedUrl.pathname).toLowerCase();
-	const target: StyleTarget =
-		options.target ||
-		(fileName === "usercontent.css" ? "content" : "chrome");
-	const entryFile =
-		target === "content" ? "userContent.css" : "userChrome.css";
+	const fileName = path.basename(parsedUrl.pathname);
+	const target = cssTarget(fileName, options.target);
 
 	const stagingDir = mkdtempSync(path.join(os.tmpdir(), "fct-url-"));
-	writeFileSync(
-		path.join(stagingDir, entryFile),
-		await response.text(),
-		"utf8",
-	);
+	const entries = stageCssEntries(stagingDir, await response.text(), target);
 
 	const label = path.basename(parsedUrl.pathname) || parsedUrl.hostname;
 	return {
@@ -248,8 +173,7 @@ export async function resolveRemoteUrlTheme(
 			),
 		},
 		stagingDir: stagingDir,
-		chromeEntry: target === "chrome" ? entryFile : undefined,
-		contentEntry: target === "content" ? entryFile : undefined,
+		...entries,
 		warnings: [],
 		cleanup: () => rmSync(stagingDir, { recursive: true, force: true }),
 	};
@@ -264,13 +188,6 @@ export async function resolveRemoteUpdatePayload(
 		throw new Error("Only remote themes can be updated.");
 	}
 
-	const gistSpec = source.repoUrl ? parseGistSpec(source.repoUrl) : undefined;
-	if (gistSpec) {
-		return await resolveRemoteGistTheme(gistSpec, {
-			variant: source.variant,
-			target: target,
-		});
-	}
 	if (source.protocol === "raw" && source.repoUrl) {
 		return await resolveRemoteUrlTheme(source.repoUrl, { target: target });
 	}
@@ -286,23 +203,60 @@ export async function resolveRemoteUpdatePayload(
 }
 
 /**
- * Resolves any classified input (local, GitHub remote, URL, or inline CSS) into
- * a staged payload.
+ * Resolves and stages a theme, applying an explicit or prompted stylesheet
+ * selection.
  */
 export async function resolveThemeInput(
 	options: ResolveThemeOptions = {},
-): Promise<ResolvedThemePayload> {
-	const classified = classifyThemeInput(
+	classified = classifyThemeInput(
 		options.source,
 		options.css,
-		options.target || "chrome",
-	);
-
-	if (classified.kind === "inline") {
-		return resolveInlineCssPayload(classified.css, classified.target);
+		options.target,
+	),
+): Promise<ResolvedThemePayload> {
+	const payload = await stageThemeInput(options, classified);
+	try {
+		if (
+			options.variant !== undefined &&
+			payload.source.protocol !== "ffcss"
+		) {
+			throw new Error("This theme does not provide ffcss variants.");
+		}
+		const selection = getThemeTargetSelection(classified, payload);
+		if (selection.sharedEntry) {
+			parse(
+				readFileSync(
+					path.join(payload.stagingDir, selection.sharedEntry),
+					"utf8",
+				),
+			);
+		}
+		const target =
+			options.target ??
+			(options.chooseTarget && selection.options.length > 0
+				? await options.chooseTarget(
+						selection.options,
+						selection.suggested,
+					)
+				: undefined);
+		return target
+			? selectThemeTarget(payload, target, selection.sharedEntry)
+			: payload;
+	} catch (error) {
+		payload.cleanup();
+		throw error;
 	}
-	if (classified.kind === "gist") {
-		return await resolveRemoteGistTheme(classified.gist, options);
+}
+
+async function stageThemeInput(
+	options: ResolveThemeOptions,
+	classified: ReturnType<typeof classifyThemeInput>,
+): Promise<ResolvedThemePayload> {
+	if (classified.kind === "inline") {
+		return resolveInlineCssPayload(
+			classified.css,
+			options.target ?? "both",
+		);
 	}
 	if (classified.kind === "url") {
 		return await resolveRemoteUrlTheme(classified.url, options);
@@ -313,15 +267,9 @@ export async function resolveThemeInput(
 
 	const stats = statSync(classified.targetPath);
 	if (stats.isFile()) {
-		const inferredTarget: StyleTarget =
-			options.target ||
-			(path.basename(classified.targetPath).toLowerCase() ===
-			"usercontent.css"
-				? "content"
-				: "chrome");
 		return resolveInlineCssPayload(
 			readFileSync(classified.targetPath, "utf8"),
-			inferredTarget,
+			cssTarget(path.basename(classified.targetPath), options.target),
 			classified.targetPath,
 		);
 	}

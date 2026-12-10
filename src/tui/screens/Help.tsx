@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SelectionWindow } from "../components/SelectionWindow.js";
 import { Workspace } from "../components/Workspace.js";
 import { back } from "../lib/keys.js";
-import type { ScreenFrame } from "./types.js";
+import type { ScreenFrame } from "../types.js";
 
 const helpLines = [
 	"Browsing",
@@ -13,18 +13,22 @@ const helpLines = [
 	"[←/→] Switch stylesheet",
 	"[Home/End] First or last theme",
 	"[PgUp/PgDn] Scroll themes or details",
-	"[Esc] Close details or go back",
-	"[q] Quit at Profiles",
+	"[Esc] Go back",
+	"[Any other key] Close details",
+	"[?] Show keyboard help",
+	"[q] Go back or quit at Firefox profiles",
 	"",
 	"Theme shortcuts",
 	"[K/J] Move theme up or down",
 	"[D] Disable · [E] Enable · [U] Update",
 	"[R] Remove · [O] Open source",
 	"",
-	"Editing CSS",
-	"[O] Open the CSS editor from the install form",
-	"[Ctrl+Enter/Ctrl+S] Continue",
-	"[Esc] Keep the draft and go back",
+	"Install or preview a theme",
+	"[↑/↓] Choose a source",
+	"[Enter] Open its input",
+	"[Ctrl+Enter/Ctrl+S] Continue from the CSS snippet",
+	"[Esc] Go back",
+	"Preview opens a temporary Firefox window",
 ];
 
 export function HelpScreen({ frame }: { frame: ScreenFrame }) {

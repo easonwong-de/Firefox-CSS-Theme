@@ -5,6 +5,7 @@ import stringWidth from "string-width";
 import type { BusyState } from "../lib/feedback.js";
 import {
 	framePadding,
+	isTerminalTooSmall,
 	minimumTerminal,
 	palette,
 	terminalText,
@@ -28,6 +29,7 @@ export function Workspace({
 	busy,
 	navigation,
 	actions = [],
+	locationGap,
 	children,
 }: {
 	columns: number;
@@ -39,6 +41,7 @@ export function Workspace({
 	busy?: BusyState | null;
 	navigation: KeyHintItem[];
 	actions?: KeyHintItem[];
+	locationGap?: number;
 	children: ReactNode;
 }) {
 	if (busy) {
@@ -52,8 +55,7 @@ export function Workspace({
 	const width = Math.max(1, columns - inset * 2);
 	const banner = `firefox-css-theme v${version}`;
 	const divider = <Text dimColor>{"─".repeat(width)}</Text>;
-	const tooSmall =
-		columns < minimumTerminal.columns || rows < minimumTerminal.rows;
+	const tooSmall = isTerminalTooSmall(columns, rows);
 	const profileWidth = Math.max(1, width - stringWidth(banner) - 2);
 	const profileContext = profile ? (
 		<Box maxWidth={profileWidth} minWidth={0}>
@@ -81,7 +83,8 @@ export function Workspace({
 			{tooSmall ? (
 				<Box flexDirection="column" marginTop={rows > 4 ? 1 : 0}>
 					<Text color={palette.warning}>
-						Resize to at least 40 × 12.
+						Resize to at least {minimumTerminal.columns} ×{" "}
+						{minimumTerminal.rows}.
 					</Text>
 					<Text dimColor>Ctrl+C quits.</Text>
 				</Box>
@@ -96,7 +99,10 @@ export function Workspace({
 						paddingTop={padding}
 					>
 						{location && (
-							<Box flexShrink={0} marginBottom={padding}>
+							<Box
+								flexShrink={0}
+								marginBottom={locationGap ?? padding}
+							>
 								<Text bold wrap="truncate-end">
 									{terminalText(location)}
 								</Text>

@@ -8,26 +8,24 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-	cancel,
-	confirm,
-	intro,
-	isCancel,
-	log,
-	outro,
-	select,
-	text,
-} from "@clack/prompts";
+import { intro, log, outro, select, text } from "@clack/prompts";
 
-import type { CreateCommandOptions, CreateStylesheetTarget } from "../types.js";
+import {
+	canPrompt,
+	confirmDestructiveAction,
+	promptValue,
+} from "../lib/prompts.js";
+import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
+import type { CreateCommandOptions, ThemeTarget } from "../types.js";
 
 const templateDir = fileURLToPath(new URL("../../templates", import.meta.url));
 
-/** Cancels the active prompt operation and terminates execution. */
-function handleCancellation(value: unknown): void {
-	if (!isCancel(value)) return;
-	cancel("Operation cancelled.");
-	process.exit(130);
+function validateThemeName(value?: string): string | undefined {
+	const name = value?.trim() ?? "";
+	if (!name) return "Theme name cannot be empty.";
+	if (name !== "." && !/^[a-zA-Z0-9@._-]+$/.test(name)) {
+		return "Theme names may contain only letters, numbers, hyphens, underscores, dots, and @.";
+	}
 }
 
 /** Detects the package manager runtime invoked by the user. */
@@ -47,18 +45,14 @@ function detectPackageManager(): "bun" | "pnpm" | "yarn" | "npm" {
 }
 
 /** Scaffolds a starter stylesheet template file on disk. */
-function createStylesheetFile(
-	targetDir: string,
-	relativeFilePath: string,
-	templateFileName: string,
-): void {
-	const resolvedPath = path.resolve(targetDir, relativeFilePath);
+function createStylesheetFile(targetDir: string, filename: string): void {
+	const resolvedPath = path.resolve(targetDir, filename);
 	const parentDir = path.dirname(resolvedPath);
 	if (!existsSync(parentDir)) {
 		mkdirSync(parentDir, { recursive: true });
 	}
 	const templateContent = readFileSync(
-		path.join(templateDir, templateFileName),
+		path.join(templateDir, filename),
 		"utf8",
 	);
 	writeFileSync(resolvedPath, templateContent, "utf8");
@@ -68,29 +62,21 @@ function createStylesheetFile(
 export async function createCommand(
 	options: CreateCommandOptions = {},
 ): Promise<void> {
-	const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+	const isInteractive = canPrompt(options.interactive);
 	if (isInteractive) intro("firefox-css-theme create");
 
 	let chosenThemeName = options.name?.trim();
-	if (!chosenThemeName && isInteractive) {
+	if (options.name !== undefined) {
+		const error = validateThemeName(chosenThemeName);
+		if (error) throw new Error(error);
+	} else if (isInteractive) {
 		const themeNameInput = await text({
 			message: "What is your theme name?",
 			placeholder: "my-firefox-theme",
 			defaultValue: "my-firefox-theme",
-			validate(value) {
-				const trimmedValue = value?.trim() ?? "";
-				if (trimmedValue.length === 0)
-					return "Theme name cannot be empty.";
-				if (
-					trimmedValue !== "." &&
-					!/^[a-zA-Z0-9@._-]+$/.test(trimmedValue)
-				) {
-					return "Theme name may only contain alphanumeric characters, hyphens, underscores, dots, and @.";
-				}
-			},
+			validate: validateThemeName,
 		});
-		handleCancellation(themeNameInput);
-		chosenThemeName = (themeNameInput as string).trim();
+		chosenThemeName = promptValue(themeNameInput).trim();
 	}
 	if (!chosenThemeName) chosenThemeName = "my-firefox-theme";
 
@@ -102,7 +88,7 @@ export async function createCommand(
 
 	let chosenTarget = options.target;
 	if (!chosenTarget && isInteractive) {
-		const stylesheetChoice = await select({
+		const stylesheetChoice = await select<ThemeTarget>({
 			message: "Which stylesheet(s) would you like to include?",
 			options: [
 				{
@@ -123,28 +109,18 @@ export async function createCommand(
 			],
 			initialValue: "chrome",
 		});
-		handleCancellation(stylesheetChoice);
-		chosenTarget = stylesheetChoice as CreateStylesheetTarget;
+		chosenTarget = promptValue(stylesheetChoice);
 	}
 	if (!chosenTarget) chosenTarget = "chrome";
 
 	if (existsSync(projectDir)) {
 		const existingEntries = readdirSync(projectDir);
-		if (existingEntries.length > 0 && !options.force) {
-			if (!isInteractive) {
-				log.warn(
-					`Directory "${chosenThemeName}" is not empty. Use --force to proceed without warning.`,
-				);
-				return;
-			}
-			const shouldProceed = await confirm({
-				message: `Directory "${chosenThemeName}" is not empty. Continue and potentially overwrite existing files?`,
-				initialValue: false,
-			});
-			if (isCancel(shouldProceed) || !shouldProceed) {
-				cancel("Operation cancelled.");
-				process.exit(130);
-			}
+		if (existingEntries.length > 0) {
+			await confirmDestructiveAction(
+				"The destination directory contains files. Overwrite existing project files?",
+				isInteractive,
+				options.force,
+			);
 		}
 	} else {
 		mkdirSync(projectDir, { recursive: true });
@@ -179,12 +155,11 @@ export async function createCommand(
 	);
 	writeFileSync(path.join(projectDir, "README.md"), generatedReadme, "utf8");
 
-	if (chosenTarget === "both" || chosenTarget === "chrome") {
-		createStylesheetFile(projectDir, "userChrome.css", "userChrome.css");
-	}
-
-	if (chosenTarget === "both" || chosenTarget === "content") {
-		createStylesheetFile(projectDir, "userContent.css", "userContent.css");
+	for (const target of styleTargets) {
+		if (chosenTarget === "both" || chosenTarget === target) {
+			const filename = stylesheetNames[target];
+			createStylesheetFile(projectDir, filename);
+		}
 	}
 
 	if (isInteractive) {

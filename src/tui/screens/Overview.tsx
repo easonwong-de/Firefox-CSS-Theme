@@ -1,25 +1,25 @@
-import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-import { getThemesStorageDir } from "../../theme-store.js";
+import {
+	describeTheme,
+	getThemeSource,
+	openThemeSource,
+} from "../../lib/theme-details.js";
+import { isUpdatable } from "../../lib/update.js";
 import type { ProfileInfo } from "../../types.js";
 import { Workspace } from "../components/Workspace.js";
 import type { ThemesWorkflow } from "../hooks/useThemes.js";
 import type { Feedback } from "../lib/feedback.js";
 import { back, help } from "../lib/keys.js";
 import { startPreview } from "../lib/preview.js";
-import { isUpdatable } from "../lib/update.js";
-import { getThemeSourceUrl, openThemeSource } from "../lib/utils.js";
-import type { KeyHintItem } from "../types.js";
+import type { KeyHintItem, ScreenFrame } from "../types.js";
 import type { ProfileAction } from "./ProfileActions.js";
 import { type ThemeAction, ThemeBrowser } from "./ThemeBrowser.js";
-import type { ScreenFrame } from "./types.js";
 
 export function OverviewScreen({
 	frame,
 	themes,
 	profile,
 	onInstall,
+	onPreviewTheme,
 	onRemove,
 	feedback,
 }: {
@@ -27,6 +27,7 @@ export function OverviewScreen({
 	themes: ThemesWorkflow;
 	profile: ProfileInfo;
 	onInstall: () => void;
+	onPreviewTheme: () => void;
 	onRemove: (themeId: string) => void;
 	feedback: Feedback;
 }) {
@@ -43,32 +44,27 @@ export function OverviewScreen({
 		},
 		{
 			id: "update",
-			label: "Update all themes",
+			label: "Update all remote themes",
 			shortLabel: "Update all",
 			run: () => themes.update(),
 		},
 		{
 			id: "preview",
-			label: "Preview setup",
+			label: "Preview profile setup",
 			shortLabel: "Preview",
-			run: () => startPreview(profile.path, feedback),
+			run: () => void startPreview(profile.path, feedback),
+		},
+		{
+			id: "preview-theme",
+			label: "Preview a theme…",
+			shortLabel: "Preview theme",
+			run: onPreviewTheme,
 		},
 	];
 	const themeActions: ThemeAction[] = [];
-	let source: URL | undefined;
 	if (current) {
 		const { entry, binding } = current;
-		source =
-			getThemeSourceUrl(entry.source) ??
-			pathToFileURL(
-				entry.source.localPath ??
-					join(
-						getThemesStorageDir(profile.path),
-						entry.id,
-						binding.entryFile,
-					),
-			);
-		const url = source;
+		const url = getThemeSource(profile.path, current);
 		if (isUpdatable(entry))
 			themeActions.push({
 				key: "U",
@@ -120,10 +116,10 @@ export function OverviewScreen({
 				focus={overviewFocus}
 				active={frame.active}
 				expanded={expanded}
-				source={
-					source?.protocol === "file:"
-						? fileURLToPath(source)
-						: source?.href
+				details={
+					expanded && current
+						? describeTheme(profile.path, current)
+						: []
 				}
 				footerRows={footerRows}
 				profileActions={profileActions}

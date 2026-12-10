@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 
-import type { StyleTarget, UserJsPrefValue } from "../types.js";
+import type { StyleTarget, ThemeTarget, UserJsPrefValue } from "../types.js";
 
 export interface GitHubSpec {
 	owner: string;
@@ -9,15 +10,9 @@ export interface GitHubSpec {
 	ref?: string;
 }
 
-export interface GistSpec {
-	owner?: string;
-	gistId: string;
-}
-
 export type ClassifiedThemeInput =
 	| { kind: "local"; targetPath: string }
 	| { kind: "remote"; github: GitHubSpec }
-	| { kind: "gist"; gist: GistSpec; target: StyleTarget }
 	| { kind: "url"; url: string; target: StyleTarget }
 	| { kind: "inline"; css: string; target: StyleTarget };
 
@@ -26,6 +21,10 @@ export interface ResolveThemeOptions {
 	css?: string;
 	target?: StyleTarget;
 	variant?: string;
+	chooseTarget?: (
+		targets: readonly ThemeTarget[],
+		suggested: ThemeTarget,
+	) => Promise<ThemeTarget>;
 	chooseVariant?: (variants: string[]) => Promise<string>;
 }
 
@@ -96,25 +95,6 @@ export function parseGitHubSpec(input: string): GitHubSpec | undefined {
 	};
 }
 
-/** Parses a GitHub Gist URL into its optional owner and gist ID. */
-export function parseGistSpec(input: string): GistSpec | undefined {
-	const trimmed = input.trim();
-	if (!trimmed || /\s/.test(trimmed)) return undefined;
-
-	const twoSegment = trimmed.match(
-		/^https?:\/\/gist\.github\.com\/([A-Za-z0-9_.-]+)\/([a-f0-9]+)(?:\/raw.*|\/)?$/i,
-	);
-	if (twoSegment?.[1] && twoSegment[2]) {
-		return { owner: twoSegment[1], gistId: twoSegment[2] };
-	}
-
-	const oneSegment = trimmed.match(
-		/^https?:\/\/gist\.github\.com\/([a-f0-9]+)(?:\/raw.*|\/)?$/i,
-	);
-	if (oneSegment?.[1]) return { gistId: oneSegment[1] };
-	return undefined;
-}
-
 function looksLikeCssSnippet(value: string): boolean {
 	return (
 		value.includes("{") ||
@@ -127,7 +107,10 @@ function looksLikeCssSnippet(value: string): boolean {
 	);
 }
 
-/** Classifies a CLI or TUI theme input into local, remote, URL, or inline CSS. */
+/**
+ * Classifies a CLI or TUI theme input into a local path, GitHub repository,
+ * URL, or CSS snippet.
+ */
 export function classifyThemeInput(
 	input?: string,
 	explicitCss?: string,
@@ -142,13 +125,15 @@ export function classifyThemeInput(
 		return { kind: "local", targetPath: process.cwd() };
 	}
 
-	const resolvedLocal = path.resolve(process.cwd(), trimmed);
+	const resolvedLocal =
+		trimmed === "~"
+			? homedir()
+			: trimmed.startsWith("~/")
+				? path.resolve(homedir(), trimmed.slice(2))
+				: path.resolve(trimmed);
 	if (existsSync(resolvedLocal)) {
 		return { kind: "local", targetPath: resolvedLocal };
 	}
-
-	const gist = parseGistSpec(trimmed);
-	if (gist) return { kind: "gist", gist: gist, target: target };
 
 	const github = parseGitHubSpec(trimmed);
 	if (github) return { kind: "remote", github: github };

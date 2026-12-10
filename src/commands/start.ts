@@ -6,7 +6,9 @@ import { log } from "@clack/prompts";
 import { firefoxManager } from "../lib/firefox.js";
 import { compileCssFile } from "../lib/processor.js";
 import { listProfiles, selectProfile } from "../lib/profiles.js";
+import { canPrompt } from "../lib/prompts.js";
 import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../lib/registry.js";
+import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
 import { fileWatcher, type WatchedTarget } from "../lib/watcher.js";
 import type { StartCommandOptions, StyleTarget } from "../types.js";
 
@@ -14,12 +16,14 @@ export const ATBC_ADDON_ID = "ATBC@EasonWong";
 export const ATBC_DOWNLOAD_URL =
 	"https://addons.mozilla.org/firefox/downloads/latest/adaptive-tab-bar-colour/latest.xpi";
 
+const rootStyleIds: Record<StyleTarget, string> = {
+	chrome: ROOT_USER_CHROME_ID,
+	content: ROOT_USER_CONTENT_ID,
+};
+
 let isShuttingDown = false;
 
-/**
- * Installs the Adaptive Tab Bar Colour into the browser if not already
- * installed.
- */
+/** Installs Adaptive Tab Bar Colour into the browser if not already installed. */
 export async function installAtbcAddon(
 	downloadUrl: string = ATBC_DOWNLOAD_URL,
 ): Promise<void> {
@@ -134,7 +138,7 @@ export async function startCommand(
 ): Promise<void> {
 	let profileName = options.profileName;
 
-	if (!profileName) {
+	if (!profileName && canPrompt(options.interactive)) {
 		const profiles = listProfiles();
 		if (profiles.length > 0) {
 			const selected = await selectProfile(profiles, {
@@ -151,20 +155,6 @@ export async function startCommand(
 		log.info("Using temporary profile.");
 	}
 
-	const chromePath = path.resolve(process.cwd(), "userChrome.css");
-	const contentPath = path.resolve(process.cwd(), "userContent.css");
-
-	const chromeTarget = createWatchTarget(
-		chromePath,
-		ROOT_USER_CHROME_ID,
-		"chrome",
-	);
-	const contentTarget = createWatchTarget(
-		contentPath,
-		ROOT_USER_CONTENT_ID,
-		"content",
-	);
-
 	log.step("Launching Firefox instance...");
 	await firefoxManager.initialiseBrowser(
 		options.binaryPath,
@@ -177,6 +167,13 @@ export async function startCommand(
 		await installAtbcAddon();
 	}
 
+	const targets = styleTargets.map((target) =>
+		createWatchTarget(
+			path.resolve(stylesheetNames[target]),
+			rootStyleIds[target],
+			target,
+		),
+	);
 	if (options.watch !== false) {
 		await fileWatcher.start();
 		log.info("Live watcher active. Press Ctrl+C to quit.");
@@ -184,8 +181,7 @@ export async function startCommand(
 		log.info("Firefox running. Press Ctrl+C to quit.");
 	}
 
-	await chromeTarget.onChange();
-	await contentTarget.onChange();
+	for (const target of targets) await target.onChange();
 	process.on("SIGINT", handleShutdown);
 	process.on("SIGTERM", handleShutdown);
 	void firefoxManager.waitForWindowClose().then(handleShutdown);

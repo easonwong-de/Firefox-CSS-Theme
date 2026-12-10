@@ -8,25 +8,12 @@ import {
 } from "ink";
 import { useRef } from "react";
 
-import { palette, terminalText } from "../lib/layout.js";
+import { palette, terminalText, visibleRange } from "../lib/layout.js";
 
 export interface MenuItem {
 	id: string;
 	label: string;
 	description?: string;
-}
-
-export function visibleRange(
-	count: number,
-	cursor: number,
-	capacity: number,
-): [number, number] {
-	const size = Math.max(1, capacity);
-	const start = Math.max(
-		0,
-		Math.min(cursor - Math.floor(size / 2), count - size),
-	);
-	return [start, Math.min(count, start + size)];
 }
 
 export function Menu({

@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { targetLabels } from "../../lib/stylesheets.js";
 import {
 	getThemesForTarget,
 	moveTargetOrder,
@@ -16,7 +17,6 @@ import type {
 } from "../../types.js";
 import type { Feedback } from "../lib/feedback.js";
 import { updateThemes } from "../lib/update.js";
-import { preferredTarget, targetLabels } from "../lib/utils.js";
 import type { OverviewFocus } from "../types.js";
 
 export function useThemes(
@@ -35,7 +35,9 @@ export function useThemes(
 	const cursor = Math.min(listCursor, Math.max(0, tabItems.length - 1));
 
 	function showThemes(next: ThemeMetaManifest): void {
-		const target = preferredTarget(next);
+		const hasChrome = next.themes.some((theme) => theme.targets.chrome);
+		const hasContent = next.themes.some((theme) => theme.targets.content);
+		const target = hasContent && !hasChrome ? "content" : "chrome";
 		setManifest(next);
 		setActiveTab(target);
 		setOverviewFocus("themes");
@@ -133,17 +135,16 @@ export function useThemes(
 	}
 
 	function removeTheme(themeId: string, name: string): void {
-		mutateProfile("remove the theme", (profile) => {
-			const next = removeThemeTarget(
+		mutateProfile("move the theme to backup", (profile) => {
+			const { manifest: next, backupPath } = removeThemeTarget(
 				profile.path,
 				themeId,
-				activeTab,
-			).manifest;
+			);
 			setManifest(next);
 			setExpandedThemeId(undefined);
 			setListCursor(Math.min(cursor, Math.max(0, tabItems.length - 2)));
 			showOverview();
-			report(`Removed "${name}" from ${targetLabels[activeTab]}.`);
+			report(`Moved "${name}" to ${backupPath ?? "the backup folder"}.`);
 		});
 	}
 

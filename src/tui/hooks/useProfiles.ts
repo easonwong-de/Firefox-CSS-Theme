@@ -2,13 +2,13 @@ import { useState } from "react";
 
 import { listProfiles } from "../../lib/profiles.js";
 import {
+	countActiveThemes,
 	createEmptyManifest,
 	inspectChromeDir,
 	readMetaManifest,
 } from "../../theme-store.js";
 import type { ProfileInfo, ThemeMetaManifest } from "../../types.js";
 import { errorMessage } from "../lib/feedback.js";
-import { countActiveThemes } from "../lib/utils.js";
 
 export function useProfiles() {
 	const [{ profiles, discoveryError }] = useState(() => {
@@ -20,7 +20,10 @@ export function useProfiles() {
 	});
 	const [activeCounts, setActiveCounts] = useState(() =>
 		Object.fromEntries(
-			profiles.map((p) => [p.path, countActiveThemes(p.path)]),
+			profiles.map((profile) => [
+				profile.path,
+				activeThemeCount(profile.path),
+			]),
 		),
 	);
 	const [profileCursor, setProfileCursor] = useState(() =>
@@ -53,7 +56,7 @@ export function useProfiles() {
 			Object.fromEntries(
 				profiles.map((profile) => [
 					profile.path,
-					countActiveThemes(profile.path),
+					activeThemeCount(profile.path),
 				]),
 			),
 		);
@@ -75,3 +78,11 @@ export function useProfiles() {
 }
 
 export type ProfilesWorkflow = ReturnType<typeof useProfiles>;
+
+function activeThemeCount(profileDir: string): number | undefined {
+	try {
+		return countActiveThemes(profileDir);
+	} catch {
+		return undefined;
+	}
+}

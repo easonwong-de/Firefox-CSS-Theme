@@ -9,6 +9,7 @@ export function useNavigationKeys({
 	busy,
 	tooSmall,
 	expanded,
+	editing,
 	closeDetails,
 	goBack,
 }: {
@@ -17,12 +18,11 @@ export function useNavigationKeys({
 	busy: BusyState | null;
 	tooSmall: boolean;
 	expanded: boolean;
+	editing: boolean;
 	closeDetails: () => void;
 	goBack: () => void;
 }): void {
 	const { exit } = useApp();
-	const editing =
-		screen.name === "wizard-input" || screen.name === "wizard-css";
 
 	useInput((input, key) => {
 		if (key.ctrl && input === "c") {

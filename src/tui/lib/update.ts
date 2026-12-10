@@ -1,15 +1,10 @@
-import { resolveRemoteUpdatePayload } from "../../theme-protocols.js";
-import { replaceThemePayloadInPlace } from "../../theme-store.js";
+import { isUpdatable, updateTheme } from "../../lib/update.js";
 import type {
 	InstalledThemeEntry,
 	StyleTarget,
 	ThemeMetaManifest,
 } from "../../types.js";
 import { errorMessage, type Feedback, type FocusEntry } from "./feedback.js";
-
-export function isUpdatable({ source }: InstalledThemeEntry): boolean {
-	return source.type === "remote" && Boolean(source.repo);
-}
 
 export async function updateThemes({
 	profilePath,
@@ -41,10 +36,10 @@ export async function updateThemes({
 		return;
 	}
 	let completed = 0;
-	let cancelled = false;
+	const controller = new AbortController();
 	const progress = () => `${completed} of ${themes.length} updated.`;
 	const cancel = () => {
-		cancelled = true;
+		controller.abort();
 		setBusy(null);
 		report(`Update cancelled. ${progress()}`);
 	};
@@ -57,33 +52,23 @@ export async function updateThemes({
 		});
 		try {
 			await waitUntilRenderFlush();
-			if (cancelled) return;
-			const target =
-				!item.targets.chrome && item.targets.content
-					? "content"
-					: "chrome";
-			const payload = await resolveRemoteUpdatePayload(
-				item.source,
-				target,
+			if (controller.signal.aborted) return;
+			const result = await updateTheme(
+				profilePath,
+				item,
+				controller.signal,
 			);
-			try {
-				if (cancelled) return;
-				const { manifest: next, entry } = replaceThemePayloadInPlace(
-					profilePath,
-					item.id,
-					payload,
-				);
-				completed += 1;
-				setManifest(next);
-				if (theme && !entry.targets[activeTab]) {
-					focusEntry(next, entry);
-					showOverview();
-				}
-			} finally {
-				payload.cleanup();
+			if (!result) return;
+
+			const { manifest: next, entry } = result;
+			completed += 1;
+			setManifest(next);
+			if (theme && !entry.targets[activeTab]) {
+				focusEntry(next, entry);
+				showOverview();
 			}
 		} catch (error) {
-			if (!cancelled) {
+			if (!controller.signal.aborted) {
 				refreshManifest();
 				feedback.setError(
 					`Could not update "${item.name}". ${progress()} ${errorMessage(error)}`,

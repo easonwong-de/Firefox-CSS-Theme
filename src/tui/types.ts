@@ -1,18 +1,23 @@
+import type { ComponentProps } from "react";
+
+import type { Workspace } from "./components/Workspace.js";
+
 type Screen =
 	| { name: "profile-select" }
 	| { name: "unmanaged-prompt" }
-	| { name: "confirm-erase" }
 	| { name: "list" }
 	| { name: "confirm-remove"; themeId: string }
 	| { name: "wizard-input" }
 	| { name: "wizard-target" }
+	| { name: "wizard-variant" }
 	| { name: "wizard-css" }
 	| { name: "wizard-install-options" }
 	| { name: "wizard-confirm-replace" };
 
 export type ScreenState = Screen | { name: "help"; from: Screen };
 
-export type OverviewFocus = "themes" | "install" | "preview" | "update";
+export type OverviewFocus =
+	"themes" | "install" | "update" | "preview" | "preview-theme";
 
 export interface KeyHintItem {
 	key: string | string[];
@@ -29,3 +34,8 @@ export function isInstallScreen(
 ): name is InstallScreenName {
 	return name.startsWith("wizard-");
 }
+
+export type ScreenFrame = Omit<
+	ComponentProps<typeof Workspace>,
+	"children" | "location" | "navigation" | "actions"
+> & { active: boolean };

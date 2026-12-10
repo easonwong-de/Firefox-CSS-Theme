@@ -25,7 +25,10 @@ export {
 export { installCommand } from "./commands/install.js";
 export {
 	listCommand,
+	manageCommand,
+	moveCommand,
 	removeCommand,
+	infoCommand,
 	toggleCommand,
 	updateCommand,
 } from "./commands/manage.js";

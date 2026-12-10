@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { styleTargets } from "../lib/stylesheets.js";
 import type {
 	ChromeDirState,
 	InstalledThemeEntry,
@@ -20,6 +21,7 @@ import type {
 export const META_FILENAME = "firefox-css-theme.json";
 export const MANAGED_DIR_NAME = ".firefox-css-theme";
 export const THEMES_SUBDIR = "themes";
+export const BACKUP_SUBDIR = "backup";
 export const FXCSS_META_FILENAME = "fxcss-install.json";
 
 const targetBindingSchema = z.object({
@@ -83,6 +85,11 @@ export function getMetaPath(profileDir: string): string {
 /** Returns the managed themes storage directory inside chrome. */
 export function getThemesStorageDir(profileDir: string): string {
 	return path.join(getChromeDir(profileDir), MANAGED_DIR_NAME, THEMES_SUBDIR);
+}
+
+/** Returns the folder that holds files moved out of the live setup. */
+export function getBackupDir(profileDir: string): string {
+	return path.join(getChromeDir(profileDir), MANAGED_DIR_NAME, BACKUP_SUBDIR);
 }
 
 /** Creates an empty theme metadata manifest. */
@@ -151,63 +158,52 @@ export function getNumberedTargetItems(
 	manifest: ThemeMetaManifest,
 	targetFilter?: StyleTarget,
 ): NumberedTargetItem[] {
-	const chromeItems = getThemesForTarget(manifest, "chrome").map((item) => ({
-		target: "chrome" as const,
-		...item,
-	}));
-	const contentItems = getThemesForTarget(manifest, "content").map(
-		(item) => ({ target: "content" as const, ...item }),
-	);
-	const all = [...chromeItems, ...contentItems].map((item, idx) => ({
-		index: idx + 1,
-		...item,
-	}));
+	const all = styleTargets
+		.flatMap((target) =>
+			getThemesForTarget(manifest, target).map((item) => ({
+				target,
+				...item,
+			})),
+		)
+		.map((item, index) => ({ index: index + 1, ...item }));
 	return targetFilter
 		? all.filter((item) => item.target === targetFilter)
 		: all;
 }
 
-/**
- * Resolves a theme selector (ID, exact name, or consecutive 1-based number) to
- * the matching theme entry and optional target.
- */
+/** Resolves a 1-based theme number from `list` to its stylesheet binding. */
 export function resolveTargetSelection(
 	manifest: ThemeMetaManifest,
 	selector: string,
 	explicitTarget?: StyleTarget,
-): { entry: InstalledThemeEntry; target?: StyleTarget } {
+): NumberedTargetItem {
 	const trimmed = selector.trim();
-	const byIdOrName = manifest.themes.find(
-		(theme) =>
-			theme.id === trimmed ||
-			theme.name.toLowerCase() === trimmed.toLowerCase(),
-	);
-	if (byIdOrName) return { entry: byIdOrName, target: explicitTarget };
-
-	if (/^\d+$/.test(trimmed)) {
-		const num = Number.parseInt(trimmed, 10);
-		const match = getNumberedTargetItems(manifest, explicitTarget).find(
-			(item) => item.index === num,
-		);
-		if (match) {
-			return {
-				entry: match.entry,
-				target: explicitTarget ?? match.target,
-			};
-		}
+	if (!/^[1-9]\d*$/.test(trimmed)) {
+		throw new Error("Use a theme number. Run `list` to see theme numbers.");
 	}
-
-	throw new Error(`Theme "${selector}" not found in profile.`);
+	const match = getNumberedTargetItems(manifest, explicitTarget).find(
+		(item) => item.index === Number(trimmed),
+	);
+	if (!match) {
+		throw new Error(
+			`Theme ${trimmed} not found. Run \`list\` to see theme numbers.`,
+		);
+	}
+	return match;
 }
 
-/**
- * Resolves a theme selector (ID, exact name, or consecutive 1-based number) to
- * an InstalledThemeEntry.
- */
+/** Resolves a 1-based theme number from `list` to its installed theme. */
 export function resolveThemeBySelector(
 	manifest: ThemeMetaManifest,
 	selector: string,
 	target?: StyleTarget,
 ): InstalledThemeEntry {
 	return resolveTargetSelection(manifest, selector, target).entry;
+}
+
+/** Counts themes with at least one enabled stylesheet binding. */
+export function countActiveThemes(profileDir: string): number {
+	return readMetaManifest(profileDir).themes.filter((theme) =>
+		styleTargets.some((target) => theme.targets[target]?.enabled),
+	).length;
 }

@@ -1,11 +1,11 @@
 import { Box, Text } from "ink";
 import stringWidth from "string-width";
 
+import { targetLabels } from "../../lib/stylesheets.js";
+import type { ThemeRow } from "../../lib/theme-details.js";
 import type { StyleTarget } from "../../types.js";
 import { HintLine } from "../components/HintLine.js";
 import { palette, terminalText } from "../lib/layout.js";
-import type { ThemeRow } from "../lib/themeInfo.js";
-import { targetLabels } from "../lib/utils.js";
 import type { KeyHintItem } from "../types.js";
 import { ThemeDetails } from "./ThemeDetails.js";
 

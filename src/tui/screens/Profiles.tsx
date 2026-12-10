@@ -7,7 +7,7 @@ import { Menu } from "../components/Menu.js";
 import { Workspace } from "../components/Workspace.js";
 import type { ProfilesWorkflow } from "../hooks/useProfiles.js";
 import { choose, help, select } from "../lib/keys.js";
-import type { ScreenFrame } from "./types.js";
+import type { ScreenFrame } from "../types.js";
 
 export function ProfilesScreen({
 	frame,
@@ -37,7 +37,9 @@ export function ProfilesScreen({
 						label: profile.name,
 						description: [
 							profile.isDefault ? "Default" : "",
-							`${activeCounts[profile.path] ?? 0} enabled`,
+							activeCounts[profile.path] === undefined
+								? "Active count unavailable"
+								: `${activeCounts[profile.path]} active`,
 							basename(profile.path),
 						]
 							.filter(Boolean)
