@@ -6,9 +6,9 @@ Thanks for helping improve `firefox-css-theme`.
 
 Prerequisites:
 
-- [Bun](https://bun.sh/) `>= 1.4`: package management, formatting, building, and tests
-- [Node.js](https://nodejs.org/) `>= 22`: verify the compiled `dist/` CLI and TUI
-- Firefox: browser integration tests
+- [Bun](https://bun.sh/) `>= 1.4`: package management, formatting, and tests
+- [Node.js](https://nodejs.org/) `>= 22.12`: verify the local build
+- Firefox: run browser integration tests
 
 ```bash
 git clone https://github.com/easonwong-de/Firefox-CSS-Theme.git
@@ -19,7 +19,7 @@ bun install
 ## Commands
 
 ```bash
-bun run build                  # Compile to dist/
+bun run build                  # Build project
 bun run format                 # Format files
 bun test                       # Run tests
 bun start                      # Run the local build
@@ -39,8 +39,8 @@ bun start                      # Run the local build
 │   ├── lib/                   # Core utilities (firefox, processor, profiles, registry, watcher)
 │   ├── store/                 # chrome/firefox-css-theme.json and @import management
 │   ├── protocols/             # GitHub, ffcss.yaml, chrome/, package.json, and inline CSS resolution
-│   ├── commands/              # CLI commands (create, start, install, add, preview, list, remove, update, enable, disable, profiles, mcp)
-│   └── tui/                   # Ink interactive TUI
+│   ├── commands/              # CLI commands (create, start, install, preview, management, profiles, MCP)
+│   └── tui/                   # React TUI
 ├── templates/                 # Starter files for `create`
-└── tests/specs/               # Bun unit and browser tests
+└── tests/specs/               # CLI and MCP tests
 ```
