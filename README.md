@@ -18,10 +18,7 @@ Use the interactive TUI to manage your Firefox CSS themes:
 npx firefox-css-theme
 ```
 
-Run subcommands directly for individual tasks or scripts. They use flags and
-defaults without prompting. Missing or invalid input produces a short error and
-a non-zero exit status. Running without a subcommand opens the TUI in a terminal
-and prints help when a terminal is unavailable.
+You can also run these commands directly.
 
 ```bash
 npx firefox-css-theme install --profile 1 --github owner/repo
