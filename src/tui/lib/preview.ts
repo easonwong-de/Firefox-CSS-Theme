@@ -63,12 +63,14 @@ async function launchPreview(
 export function startPreview(
 	profilePath: string,
 	feedback: Feedback,
+	atbc = false,
 ): Promise<void> {
 	return launchPreview(
 		() => preparePreviewProfileDir(profilePath),
 		feedback,
 		"Preview closed.",
 		"preview the Firefox setup",
+		atbc,
 	);
 }
 

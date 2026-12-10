@@ -9,10 +9,12 @@ import { useNavigationKeys } from "./hooks/navigation.js";
 import { useProfiles } from "./hooks/profiles.js";
 import { useThemes } from "./hooks/themes.js";
 import { isTerminalTooSmall } from "./lib/layout.js";
+import { startPreview } from "./lib/preview.js";
 import { ManageFilesScreen } from "./screens/Files.js";
 import { HelpScreen } from "./screens/Help.js";
 import { InstallScreen } from "./screens/Install.js";
 import { OverviewScreen } from "./screens/Overview.js";
+import { PreviewSetupScreen } from "./screens/PreviewSetup.js";
 import { ProfilesScreen } from "./screens/Profiles.js";
 import { RemoveThemeScreen } from "./screens/Remove.js";
 import { RenameThemeScreen } from "./screens/Rename.js";
@@ -69,7 +71,8 @@ function TuiApp({ version }: { version: string }) {
 			setScreen(screen.from);
 		} else if (
 			screen.name === "confirm-remove" ||
-			screen.name === "rename"
+			screen.name === "rename" ||
+			screen.name === "preview-setup"
 		) {
 			navigate({ name: "list" });
 		} else if (
@@ -166,6 +169,16 @@ function TuiApp({ version }: { version: string }) {
 				/>
 			);
 	}
+	if (screen.name === "preview-setup" && profile)
+		return (
+			<PreviewSetupScreen
+				frame={frame}
+				onPreview={(atbc) => {
+					setScreen({ name: "list" });
+					void startPreview(profile.path, feedback, atbc);
+				}}
+			/>
+		);
 	if (screen.name === "rename") {
 		const item = themes.tabItems.find(
 			({ entry }) => entry.id === screen.themeId,
@@ -192,6 +205,7 @@ function TuiApp({ version }: { version: string }) {
 					navigate({ name: "confirm-remove", themeId })
 				}
 				onRename={(themeId) => navigate({ name: "rename", themeId })}
+				onPreviewSetup={() => navigate({ name: "preview-setup" })}
 			/>
 		)
 	);

@@ -8,6 +8,7 @@ type Screen =
 	| { name: "list" }
 	| { name: "confirm-remove"; themeId: string }
 	| { name: "rename"; themeId: string }
+	| { name: "preview-setup" }
 	| { name: "wizard-input" }
 	| { name: "wizard-target" }
 	| { name: "wizard-variant" }

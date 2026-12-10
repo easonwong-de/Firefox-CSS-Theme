@@ -12,7 +12,6 @@ import type { ThemesWorkflow } from "../hooks/themes.js";
 import type { Feedback } from "../lib/feedback.js";
 import { back, help } from "../lib/keys.js";
 import { workspaceInset } from "../lib/layout.js";
-import { startPreview } from "../lib/preview.js";
 import type { KeyHintItem, ScreenFrame } from "../types.js";
 import type { ProfileAction } from "./Actions.js";
 import { type ThemeAction, ThemeBrowser } from "./Browser.js";
@@ -25,6 +24,7 @@ export function OverviewScreen({
 	onPreviewTheme,
 	onRemove,
 	onRename,
+	onPreviewSetup,
 	feedback,
 }: {
 	frame: ScreenFrame;
@@ -34,6 +34,7 @@ export function OverviewScreen({
 	onPreviewTheme: () => void;
 	onRemove: (themeId: string) => void;
 	onRename: (themeId: string) => void;
+	onPreviewSetup: () => void;
 	feedback: Feedback;
 }) {
 	const { activeTab, tabItems, cursor, overviewFocus, expandedThemeId } =
@@ -48,11 +49,7 @@ export function OverviewScreen({
 			label: "Update all remote themes",
 			run: () => themes.update(),
 		},
-		{
-			id: "preview",
-			label: "Preview profile setup",
-			run: () => void startPreview(profile.path, feedback),
-		},
+		{ id: "preview", label: "Preview profile setup…", run: onPreviewSetup },
 	];
 	const themeActions: ThemeAction[] = [];
 	if (current) {
