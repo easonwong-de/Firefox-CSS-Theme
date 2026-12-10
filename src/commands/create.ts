@@ -54,5 +54,5 @@ export async function createCommand(
 			flag: "wx",
 		});
 	}
-	success(`Created "${pkgName}" in ${projectDir}`);
+	success(`Created "${pkgName}" in ${projectDir}.`);
 }

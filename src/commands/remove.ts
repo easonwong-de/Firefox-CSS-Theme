@@ -21,12 +21,12 @@ export async function removeCommand(
 		removal,
 	);
 	if (!fullyDeleted) {
-		success(`Removed "${entry.name}" from ${targetLabels[target]}`);
+		success(`Removed "${entry.name}" from ${targetLabels[target]}.`);
 	} else if (removal === "delete") {
-		success(`Deleted "${entry.name}"`);
+		success(`Deleted "${entry.name}".`);
 	} else {
 		success(
-			`Removed "${entry.name}", backup in ${backupPath ?? "the backup folder"}`,
+			`Removed "${entry.name}", backup in ${backupPath ?? "the backup folder"}.`,
 		);
 	}
 }

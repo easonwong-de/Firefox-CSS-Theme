@@ -17,7 +17,7 @@ export async function toggleCommand(
 	} = await resolveManagedSelection(selector, options);
 	setThemeEnabled(profile.path, entry.id, enabled, target);
 	success(
-		`${enabled ? "Enabled" : "Disabled"} "${entry.name}" in ${targetLabels[target]}`,
+		`${enabled ? "Enabled" : "Disabled"} "${entry.name}" in ${targetLabels[target]}.`,
 	);
 }
 
@@ -41,10 +41,10 @@ export async function moveCommand(
 	const index = items.findIndex(({ entry }) => entry.id === item.entry.id);
 	const label = targetLabels[item.target];
 	if (items[index]?.binding.order === previousOrder)
-		note(`"${item.entry.name}" is already at that end of ${label}`);
+		note(`"${item.entry.name}" is already at that end of ${label}.`);
 	else
 		success(
-			`Moved "${item.entry.name}" to position ${index + 1} in ${label}`,
+			`Moved "${item.entry.name}" to position ${index + 1} in ${label}.`,
 		);
 }
 
@@ -60,7 +60,7 @@ export async function renameCommand(
 	} = await resolveManagedSelection(selector, options);
 	const next = renameTheme(profile.path, entry.id, name);
 	const renamed = next.themes.find(({ id }) => id === entry.id);
-	success(`Renamed "${entry.name}" to "${renamed?.name ?? name}"`);
+	success(`Renamed "${entry.name}" to "${renamed?.name ?? name}".`);
 }
 
 /** Moves, enables, disables, or renames one theme. */

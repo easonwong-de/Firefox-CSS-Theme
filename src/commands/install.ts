@@ -32,13 +32,13 @@ export async function installCommand(
 			options.overwrite && state !== "unmanaged" ? "install" : "add",
 			options.delete ? "delete" : "backup",
 		);
-		if (backupPath) note(`Moved existing themes to ${backupPath}`);
+		if (backupPath) note(`Moved existing themes to ${backupPath}.`);
 		for (const warning of payload.warnings) warn(warning);
 		const targets = styleTargets
 			.filter((target) => entry.targets[target])
 			.map((target) => targetLabels[target])
 			.join(" and ");
-		success(`Installed "${entry.name}" in ${targets}`);
+		success(`Installed "${entry.name}" in ${targets}.`);
 	} finally {
 		payload.cleanup();
 	}

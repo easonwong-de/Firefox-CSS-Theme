@@ -34,13 +34,13 @@ export async function installAtbcAddon(
 		const isInstalled =
 			await firefoxManager.isAddonInstalled(ATBC_ADDON_ID);
 		if (isInstalled) {
-			note("Adaptive Tab Bar Colour already installed");
+			note("Adaptive Tab Bar Colour already installed.");
 			return;
 		}
 
 		note("Installing Adaptive Tab Bar Colour…");
 		await firefoxManager.installAddonFromUrl(downloadUrl);
-		success("Installed Adaptive Tab Bar Colour");
+		success("Installed Adaptive Tab Bar Colour.");
 	} catch (error) {
 		warn(
 			`Failed to install Adaptive Tab Bar Colour: ${error instanceof Error ? error.message : error}`,
@@ -98,7 +98,7 @@ async function processAndInjectCss(
 			);
 		}
 
-		success(`Reloaded ${srcPath}`);
+		success(`Reloaded ${srcPath}.`);
 		return compilationResult.importedFiles;
 	} catch (error) {
 		fail(
@@ -143,8 +143,8 @@ export async function startCommand(
 		options.profile === undefined
 			? undefined
 			: resolveProfileNumber(options.profile).name;
-	if (profileName) note(`Using profile "${profileName}"`);
-	else note("Using a temporary profile");
+	if (profileName) note(`Using profile "${profileName}".`);
+	else note("Using a temporary profile.");
 
 	note("Opening Firefox…");
 	await firefoxManager.initialiseBrowser(

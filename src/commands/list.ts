@@ -9,7 +9,7 @@ import type { ListCommandOptions } from "../types.js";
 export async function listProfileSummaries(): Promise<void> {
 	const profiles = listProfiles();
 	if (profiles.length === 0) {
-		note("No Firefox profiles found");
+		note("No Firefox profiles found.");
 		return;
 	}
 	for (const [index, profile] of profiles.entries()) {
@@ -34,7 +34,7 @@ export async function listCommand(
 			? []
 			: getNumberedTargetItems(readMetaManifest(path), options.target);
 	if (items.length === 0) {
-		note("No themes installed");
+		note("No themes installed.");
 		return;
 	}
 	for (const { index, entry, binding, target } of items) {

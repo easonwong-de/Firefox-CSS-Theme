@@ -21,12 +21,12 @@ export async function updateCommand(
 		themes = remoteThemes;
 	}
 	if (themes.length === 0) {
-		note("No remote themes to update");
+		note("No remote themes to update.");
 		return;
 	}
 
 	for (const theme of themes) {
 		await updateTheme(profile.path, theme);
-		success(`Updated "${theme.name}"`);
+		success(`Updated "${theme.name}".`);
 	}
 }
