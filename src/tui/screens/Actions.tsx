@@ -5,7 +5,6 @@ import type { OverviewFocus } from "../types.js";
 
 export interface ProfileAction {
 	id: Exclude<OverviewFocus, "themes">;
-	shortLabel: string;
 	label: string;
 	run: () => void;
 }
@@ -28,7 +27,8 @@ export function ProfileActions({
 			flexDirection={compactActions ? "row" : "column"}
 			paddingX={1}
 			marginTop={profileSpacing}
-			gap={compactActions ? 2 : 0}
+			flexWrap="wrap"
+			columnGap={compactActions ? 2 : 0}
 		>
 			{profileActions.map((action) => {
 				const highlighted = action.id === focus;
@@ -43,7 +43,7 @@ export function ProfileActions({
 							color={highlighted ? palette.accent : undefined}
 						>
 							{highlighted ? "> " : "  "}
-							{compactActions ? action.shortLabel : action.label}
+							{action.label}
 						</Text>
 					</Box>
 				);

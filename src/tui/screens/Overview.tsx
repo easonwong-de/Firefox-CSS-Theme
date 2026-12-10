@@ -1,3 +1,4 @@
+import { isRenamable } from "../../lib/store.js";
 import {
 	describeTheme,
 	getThemeSource,
@@ -5,10 +6,12 @@ import {
 	openThemeSource,
 } from "../../lib/themes.js";
 import type { ProfileInfo } from "../../types.js";
+import { hintRows } from "../components/Hint.js";
 import { Workspace } from "../components/Workspace.js";
 import type { ThemesWorkflow } from "../hooks/themes.js";
 import type { Feedback } from "../lib/feedback.js";
 import { back, help } from "../lib/keys.js";
+import { workspaceInset } from "../lib/layout.js";
 import { startPreview } from "../lib/preview.js";
 import type { KeyHintItem, ScreenFrame } from "../types.js";
 import type { ProfileAction } from "./Actions.js";
@@ -21,6 +24,7 @@ export function OverviewScreen({
 	onInstall,
 	onPreviewTheme,
 	onRemove,
+	onRename,
 	feedback,
 }: {
 	frame: ScreenFrame;
@@ -29,6 +33,7 @@ export function OverviewScreen({
 	onInstall: () => void;
 	onPreviewTheme: () => void;
 	onRemove: (themeId: string) => void;
+	onRename: (themeId: string) => void;
 	feedback: Feedback;
 }) {
 	const { activeTab, tabItems, cursor, overviewFocus, expandedThemeId } =
@@ -36,59 +41,53 @@ export function OverviewScreen({
 	const current = tabItems[cursor];
 	const expanded = Boolean(current && current.entry.id === expandedThemeId);
 	const profileActions: ProfileAction[] = [
-		{
-			id: "install",
-			label: "Install a theme…",
-			shortLabel: "Install",
-			run: onInstall,
-		},
+		{ id: "install", label: "Install a theme…", run: onInstall },
+		{ id: "preview-theme", label: "Preview a theme…", run: onPreviewTheme },
 		{
 			id: "update",
 			label: "Update all remote themes",
-			shortLabel: "Update all",
 			run: () => themes.update(),
 		},
 		{
 			id: "preview",
 			label: "Preview profile setup",
-			shortLabel: "Preview",
 			run: () => void startPreview(profile.path, feedback),
-		},
-		{
-			id: "preview-theme",
-			label: "Preview a theme…",
-			shortLabel: "Preview theme",
-			run: onPreviewTheme,
 		},
 	];
 	const themeActions: ThemeAction[] = [];
 	if (current) {
 		const { entry, binding } = current;
 		const url = getThemeSource(profile.path, current);
-		if (isUpdatable(entry))
-			themeActions.push({
-				key: "U",
-				label: "Update",
-				run: () => themes.update(entry),
-			});
 		themeActions.push(
 			{
 				key: binding.enabled ? "D" : "E",
 				label: binding.enabled ? "Disable" : "Enable",
-				shortLabel: binding.enabled ? "Off" : "On",
 				run: () => themes.toggleTheme(entry, binding),
 			},
 			{ key: "R", label: "Remove…", run: () => onRemove(entry.id) },
 			{
 				key: "O",
-				label: "Open source",
-				shortLabel: "",
+				label: "Open",
 				run: () =>
 					void openThemeSource(url).catch((error: unknown) =>
 						feedback.reportError("open the source", error),
 					),
 			},
 		);
+		if (isUpdatable(entry))
+			themeActions.push({
+				key: "U",
+				label: "Update",
+				conditional: true,
+				run: () => themes.update(entry),
+			});
+		if (isRenamable(entry))
+			themeActions.push({
+				key: "N",
+				label: "Rename…",
+				conditional: true,
+				run: () => onRename(entry.id),
+			});
 	}
 
 	const navigation: KeyHintItem[] = expanded
@@ -96,14 +95,20 @@ export function OverviewScreen({
 		: [
 				back,
 				{ key: ["↑", "↓"], label: "Move" },
+				help,
 				...(overviewFocus !== "themes"
 					? [{ key: "Enter", label: "Run" }]
 					: []),
-				help,
 			];
+	const footerWidth = Math.max(
+		1,
+		frame.columns - workspaceInset(frame.columns) * 2,
+	);
 	const footerRows =
 		Number(Boolean(frame.notice)) +
-		Number(frame.busy ? Boolean(frame.busy.cancel) : navigation.length > 0);
+		(frame.busy
+			? Number(Boolean(frame.busy.cancel))
+			: hintRows({ items: navigation, width: footerWidth }));
 
 	return (
 		<Workspace {...frame} navigation={navigation}>

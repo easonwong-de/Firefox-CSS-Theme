@@ -21,6 +21,26 @@ export function textEntryCaretRow(
 	return 3 + framePadding(rows) + treeOffset + lineIndex - firstVisible;
 }
 
+/** Counts the lines that items take when they wrap at the given width. */
+export function wrappedRows(
+	sizes: number[],
+	width: number,
+	gap: number,
+): number {
+	let rows = 0;
+	let used = 0;
+	for (const raw of sizes) {
+		const size = Math.min(width, raw);
+		if (rows === 0 || used + gap + size > width) {
+			rows += 1;
+			used = size;
+		} else {
+			used += gap + size;
+		}
+	}
+	return rows;
+}
+
 export function workspaceInset(columns: number): number {
 	return columns >= 60 ? 2 : columns >= 44 ? 1 : 0;
 }

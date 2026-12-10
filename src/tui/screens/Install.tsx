@@ -1,14 +1,16 @@
 import { Box, Text, useInput } from "ink";
+import stringWidth from "string-width";
 
 import { themeSources } from "../../lib/prompts.js";
 import { targetLabels } from "../../lib/stylesheets.js";
 import type { ThemeTarget } from "../../types.js";
+import { hintRows } from "../components/Hint.js";
 import { TextEntry } from "../components/Input.js";
-import { QuestionSection } from "../components/Tree.js";
+import { type QuestionRound, QuestionSection } from "../components/Tree.js";
 import { Workspace } from "../components/Workspace.js";
 import type { InstallWorkflow } from "../hooks/install.js";
 import { back, choose, select } from "../lib/keys.js";
-import { framePadding } from "../lib/layout.js";
+import { framePadding, workspaceInset, wrappedRows } from "../lib/layout.js";
 import type { InstallScreenName, ScreenFrame } from "../types.js";
 
 const steps: Record<InstallScreenName, InstallStep> = {
@@ -18,6 +20,8 @@ const steps: Record<InstallScreenName, InstallStep> = {
 	"wizard-target": "target",
 	"wizard-install-options": "mode",
 	"wizard-confirm-replace": "replace",
+	"wizard-preview-options": "preview",
+	"wizard-preview-atbc": "atbc",
 };
 
 export function InstallScreen({
@@ -52,7 +56,7 @@ export function InstallScreen({
 		cssField
 			? { key: ["Ctrl+Enter", "Ctrl+S"], label: "Continue" }
 			: step === "source"
-				? { key: "Enter", label: "Continue", shortLabel: "Next" }
+				? { key: "Enter", label: "Continue" }
 				: choose,
 	];
 	const actions = textField ? [] : [select];
@@ -63,6 +67,9 @@ export function InstallScreen({
 		else if (step === "variant")
 			workflow.chooseVariant(workflow.variantCursor);
 		else if (step === "target") workflow.showInstallOptions();
+		else if (step === "preview")
+			workflow.choosePreviewMode(modeCursor === 0);
+		else if (step === "atbc") workflow.launchPreview(modeCursor === 1);
 		else if (step === "mode" && modeCursor === 0) workflow.applyTheme();
 		else if (step === "mode") workflow.reviewReplacement();
 		else if (modeCursor === 0) workflow.applyTheme("backup");
@@ -91,12 +98,33 @@ export function InstallScreen({
 				variants={workflow.variants}
 				cursor={cursor}
 				target={
-					step === "mode" || step === "replace"
+					step === "mode" ||
+					step === "replace" ||
+					step === "preview" ||
+					step === "atbc"
 						? workflow.target
 						: undefined
 				}
+				targetTitle={
+					workflow.intent === "preview"
+						? "Choose preview target"
+						: "Choose installation target"
+				}
+				previewAppend={workflow.previewAppend}
 				rows={frame.rows}
+				width={Math.max(
+					1,
+					frame.columns - workspaceInset(frame.columns) * 2,
+				)}
 				hasNotice={Boolean(frame.notice)}
+				footerRows={hintRows({
+					items: navigation,
+					actions,
+					width: Math.max(
+						1,
+						frame.columns - workspaceInset(frame.columns) * 2,
+					),
+				})}
 				active={frame.active}
 				onMove={(index) => {
 					workflow.clearError();
@@ -116,7 +144,15 @@ export function InstallScreen({
 	);
 }
 
-type InstallStep = "source" | "css" | "variant" | "target" | "mode" | "replace";
+type InstallStep =
+	| "source"
+	| "css"
+	| "variant"
+	| "target"
+	| "mode"
+	| "replace"
+	| "preview"
+	| "atbc";
 
 const targetLabel = (target: ThemeTarget) =>
 	target === "both" ? "both" : targetLabels[target];
@@ -124,8 +160,7 @@ const targetLabel = (target: ThemeTarget) =>
 const choices = {
 	mode: {
 		title: "Choose an installation mode",
-		items: ["Append to existing setup", "Overwrite all existing themes"],
-		shortItems: ["Append", "Overwrite"],
+		items: ["Append to existing setup", "Overwrite all existing themes…"],
 	},
 	replace: {
 		title: "Overwrite all existing themes?",
@@ -134,7 +169,14 @@ const choices = {
 			"Permanently delete and replace",
 			"Cancel",
 		],
-		shortItems: ["Back up", "Delete and replace", "Cancel"],
+	},
+	preview: {
+		title: "Choose a preview mode",
+		items: ["Append to profile setup", "Replace profile setup"],
+	},
+	atbc: {
+		title: "Preview with Adaptive Tab Bar Colour?",
+		items: ["No", "Yes"],
 	},
 };
 
@@ -147,8 +189,12 @@ function InstallForm({
 	target,
 	targetOptions,
 	variants = [],
+	targetTitle,
+	previewAppend,
 	rows,
+	width,
 	hasNotice,
+	footerRows,
 	active,
 	onMove,
 	onChange,
@@ -162,8 +208,12 @@ function InstallForm({
 	target?: ThemeTarget;
 	targetOptions: readonly ThemeTarget[];
 	variants?: readonly string[];
+	targetTitle: string;
+	previewAppend: boolean;
 	rows: number;
+	width: number;
 	hasNotice: boolean;
+	footerRows: number;
 	active: boolean;
 	onMove: (index: number) => void;
 	onChange: (value: string) => void;
@@ -176,21 +226,25 @@ function InstallForm({
 	const source = themeSources[sourceCursor];
 	const css = source.id === "css";
 	const targetItems = targetOptions.map(targetLabel);
-	const showSettledTarget =
-		Boolean(target) && step !== "target" && targetOptions.length > 0;
+	const settledRounds: QuestionRound[] = [];
+	if (target && step !== "target" && targetOptions.length > 0)
+		settledRounds.push({
+			title: targetTitle,
+			items: targetItems,
+			cursor: targetOptions.indexOf(target),
+		});
+	if (step === "replace") settledRounds.push({ ...choices.mode, cursor: 1 });
+	if (step === "atbc")
+		settledRounds.push({
+			...choices.preview,
+			cursor: previewAppend ? 0 : 1,
+		});
+	const showSettled = settledRounds.length > 0;
 	const option =
 		step === "target"
-			? {
-					title: "Choose userChrome, userContent, or both",
-					items: targetItems,
-					shortItems: targetItems,
-				}
+			? { title: targetTitle, items: targetItems }
 			: step === "variant"
-				? {
-						title: "Choose a theme variant",
-						items: [...variants],
-						shortItems: [...variants],
-					}
+				? { title: "Choose a theme variant", items: [...variants] }
 				: choosing
 					? choices[step]
 					: undefined;
@@ -213,20 +267,31 @@ function InstallForm({
 	const sourceStep = step === "source";
 	const wantsField = editingCss || (sourceStep && sourceOpen);
 	const editorActive = active && wantsField;
-	const bodyRows = rows - 6 - padding * 3 - Number(hasNotice);
+	const bodyRows = rows - 5 - footerRows - padding * 3 - Number(hasNotice);
 	const compact = sourceStep ? bodyRows < 6 : bodyRows < 12;
-	const later = showSettledTarget || Boolean(option);
+	const later = showSettled || Boolean(option);
 	const root = compact ? 0 : 1;
-	const sourceItems = compact ? 1 : themeSources.length;
+	const wrapped = (items: readonly string[]) =>
+		wrappedRows(
+			items.map((label) => stringWidth(label) + 2),
+			width,
+			2,
+		);
+	const sourceItems = compact
+		? wrapped(themeSources.map(({ label }) => label))
+		: themeSources.length;
 	const sourceHeading = compact ? 0 : 1;
 	let connector = !compact && (wantsField || later) ? 1 : 0;
-	const settledRows =
-		showSettledTarget && !compact
-			? 1 + targetItems.length + (option ? 1 : 0)
-			: showSettledTarget
-				? 1
-				: 0;
-	const optionRows = option ? (compact ? 1 : 1 + option.items.length) : 0;
+	const settledRows = settledRounds.reduce(
+		(total, { items }) =>
+			total + (compact ? wrapped(items) : 1 + items.length + 1),
+		0,
+	);
+	const optionRows = option
+		? compact
+			? wrapped(option.items)
+			: 1 + option.items.length
+		: 0;
 	let editorRows = Math.max(
 		0,
 		bodyRows -
@@ -271,20 +336,19 @@ function InstallForm({
 				/>
 			)}
 			{showEditor && later && !compact && <Text dimColor>│</Text>}
-			{showSettledTarget && target && (
+			{settledRounds.map((round) => (
 				<QuestionSection
-					title="Choose userChrome, userContent, or both"
-					items={targetItems}
-					cursor={targetOptions.indexOf(target)}
+					key={round.title}
+					{...round}
 					settled
 					continued={Boolean(option) && !compact}
 					compact={compact}
 				/>
-			)}
+			))}
 			{option && (
 				<QuestionSection
 					title={option.title}
-					items={compact ? option.shortItems : option.items}
+					items={option.items}
 					cursor={cursor}
 					settled={false}
 					continued={false}

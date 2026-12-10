@@ -1,67 +1,92 @@
-import { Text } from "ink";
+import { Box, Text } from "ink";
 import stringWidth from "string-width";
 
-import { palette } from "../lib/layout.js";
+import { palette, wrappedRows } from "../lib/layout.js";
 import type { KeyHintItem } from "../types.js";
 
+interface HintCell {
+	keys: string;
+	label: string;
+}
+
+function hintKeys(key: KeyHintItem["key"]): string {
+	const parts = typeof key === "string" ? [key] : key;
+	return `[${parts.map((part) => (part === "Backspace" ? "⌫" : part)).join("/")}]`;
+}
+
+function cellWidth({ keys, label }: HintCell): number {
+	return stringWidth(keys) + (label ? stringWidth(label) + 1 : 0);
+}
+
+function defaultSpacing(width: number): string {
+	return width < 45 ? " " : "  ";
+}
+
+/**
+ * Picks the hints to show. Optional hints are dropped only when the rest would
+ * otherwise wrap.
+ */
+function hintCells(
+	items: KeyHintItem[],
+	actions: KeyHintItem[],
+	width: number,
+	spacing: string,
+): HintCell[] {
+	const variants = [false, true].map((omitOptional) =>
+		[...items, ...actions].flatMap(({ key, label, optional }) =>
+			optional && omitOptional ? [] : [{ keys: hintKeys(key), label }],
+		),
+	);
+	return (
+		variants.find(
+			(cells) =>
+				wrappedRows(cells.map(cellWidth), width, spacing.length) <= 1,
+		) ?? variants[1]
+	);
+}
+
+/** Counts the lines a hint line takes at the given width. */
+export function hintRows({
+	items,
+	actions = [],
+	width,
+	spacing = defaultSpacing(width),
+}: {
+	items: KeyHintItem[];
+	actions?: KeyHintItem[];
+	width: number;
+	spacing?: string;
+}): number {
+	const cells = hintCells(items, actions, width, spacing);
+	return wrappedRows(cells.map(cellWidth), width, spacing.length);
+}
+
+/** Shows hints with full labels, flowing onto new lines as needed. */
 export function HintLine({
 	items,
 	actions = [],
 	width,
-	spacing = width < 45 ? " " : "  ",
+	spacing = defaultSpacing(width),
 }: {
 	items: KeyHintItem[];
 	actions?: KeyHintItem[];
 	width: number;
 	spacing?: string;
 }) {
-	const hints = [...items, ...actions];
-	const actionStart = items.length;
-	const variants = [
-		{ compact: false, omitOptional: false },
-		{ compact: false, omitOptional: true },
-		{ compact: true, omitOptional: false },
-		{ compact: true, omitOptional: true },
-	].map(({ compact, omitOptional }) =>
-		hints.flatMap(({ key, label, shortLabel, optional }, index) => {
-			if (optional && omitOptional) return [];
-			const parts = typeof key === "string" ? [key] : key;
-			const keys = `[${parts.map((part) => (part === "Backspace" ? "⌫" : part)).join("/")}]`;
-			return [
-				{
-					keys: keys,
-					label: compact ? (shortLabel ?? label) : label,
-					action: index >= actionStart,
-				},
-			];
-		}),
-	);
-	const total = (line: (typeof variants)[number]) =>
-		line.reduce(
-			(cells, item, index) =>
-				cells +
-				stringWidth(item.keys) +
-				(item.label ? stringWidth(item.label) + 1 : 0) +
-				(index
-					? spacing.length +
-						Number(item.action !== line[index - 1].action)
-					: 0),
-			0,
-		);
-	const line =
-		variants.find((variant) => total(variant) <= width) ?? variants.at(-1)!;
+	const cells = hintCells(items, actions, width, spacing);
 	return (
-		<Text wrap="truncate-end">
-			{line.map(({ keys, label, action }, index) => (
-				<Text key={keys}>
-					{index
-						? spacing +
-							(action !== line[index - 1].action ? " " : "")
-						: ""}
+		<Box
+			width={width}
+			flexDirection="row"
+			flexWrap="wrap"
+			columnGap={spacing.length}
+		>
+			{cells.map(({ keys, label }) => (
+				<Text key={keys} wrap="truncate-end">
 					<Text color={palette.accent}>{keys}</Text>
 					{label && ` ${label}`}
 				</Text>
 			))}
-		</Text>
+		</Box>
 	);
 }

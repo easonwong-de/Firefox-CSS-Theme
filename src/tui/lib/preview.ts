@@ -14,6 +14,7 @@ async function launchPreview(
 	}: Feedback,
 	done: string,
 	action: string,
+	atbc = false,
 ): Promise<void> {
 	const controller = new AbortController();
 	const controls = {
@@ -24,6 +25,7 @@ async function launchPreview(
 		cancelLabel: "Stop preview",
 	};
 	const onClosing = () => setBusy({ text: "Closing preview…", ...controls });
+	const warnings: string[] = [];
 	let dir = typeof profileDir === "string" ? profileDir : undefined;
 	let started = false;
 
@@ -39,6 +41,7 @@ async function launchPreview(
 		started = true;
 		await runPreview({
 			profileDir: dir,
+			atbc,
 			signal: controller.signal,
 			onOpen: () =>
 				setBusy({
@@ -46,8 +49,9 @@ async function launchPreview(
 					...controls,
 				}),
 			onClosing,
+			onWarning: (message) => warnings.push(message),
 		});
-		report(done);
+		report([done, ...warnings].join(" "));
 	} catch (error) {
 		reportError(action, error);
 	} finally {
@@ -72,6 +76,7 @@ export function startPreviewDir(
 	profileDir: string,
 	feedback: Feedback,
 	done = "Preview closed.",
+	atbc = false,
 ): Promise<void> {
-	return launchPreview(profileDir, feedback, done, "preview the theme");
+	return launchPreview(profileDir, feedback, done, "preview the theme", atbc);
 }

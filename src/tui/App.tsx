@@ -15,6 +15,7 @@ import { InstallScreen } from "./screens/Install.js";
 import { OverviewScreen } from "./screens/Overview.js";
 import { ProfilesScreen } from "./screens/Profiles.js";
 import { RemoveThemeScreen } from "./screens/Remove.js";
+import { RenameThemeScreen } from "./screens/Rename.js";
 import {
 	isInstallScreen,
 	type ScreenFrame,
@@ -66,7 +67,10 @@ function TuiApp({ version }: { version: string }) {
 			install.goBack(screen.name);
 		} else if (screen.name === "help") {
 			setScreen(screen.from);
-		} else if (screen.name === "confirm-remove") {
+		} else if (
+			screen.name === "confirm-remove" ||
+			screen.name === "rename"
+		) {
 			navigate({ name: "list" });
 		} else if (
 			screen.name === "list" ||
@@ -86,7 +90,8 @@ function TuiApp({ version }: { version: string }) {
 		expanded: Boolean(themes.expandedThemeId),
 		editing:
 			screen.name === "wizard-css" ||
-			(screen.name === "wizard-input" && install.sourceFieldOpen),
+			(screen.name === "wizard-input" && install.sourceFieldOpen) ||
+			screen.name === "rename",
 		closeDetails: () => themes.setExpandedThemeId(undefined),
 		goBack,
 	});
@@ -161,6 +166,19 @@ function TuiApp({ version }: { version: string }) {
 				/>
 			);
 	}
+	if (screen.name === "rename") {
+		const item = themes.tabItems.find(
+			({ entry }) => entry.id === screen.themeId,
+		);
+		if (item)
+			return (
+				<RenameThemeScreen
+					frame={frame}
+					entry={item.entry}
+					onRename={(name) => themes.renameTheme(item.entry, name)}
+				/>
+			);
+	}
 	return (
 		profile && (
 			<OverviewScreen
@@ -173,6 +191,7 @@ function TuiApp({ version }: { version: string }) {
 				onRemove={(themeId) =>
 					navigate({ name: "confirm-remove", themeId })
 				}
+				onRename={(themeId) => navigate({ name: "rename", themeId })}
 			/>
 		)
 	);

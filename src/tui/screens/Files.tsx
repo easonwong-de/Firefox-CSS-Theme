@@ -11,7 +11,7 @@ import type { ScreenFrame } from "../types.js";
 const options = [
 	{ label: "Move to backup folder", action: "backup" },
 	{ label: "Store as custom theme", action: "store" },
-	{ label: "Permanently delete files", action: "purge" },
+	{ label: "Permanently delete files…", action: "purge" },
 ] as const;
 const confirmationOptions = ["Cancel", "Permanently delete files"];
 

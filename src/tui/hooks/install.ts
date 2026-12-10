@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { createPreviewProfile } from "../../lib/preview.js";
+import { prepareThemePreviewDir } from "../../lib/preview.js";
 import { themeSources, validateSourceKind } from "../../lib/prompts.js";
 import {
 	classifyThemeInput,
@@ -58,6 +58,7 @@ export function useInstall({
 		cancel: () => void;
 	} | null>(null);
 	const previewing = useRef(false);
+	const previewAppend = useRef(true);
 	useEffect(
 		() => () => {
 			variantChoice.current?.cancel();
@@ -67,6 +68,8 @@ export function useInstall({
 	);
 	const source = themeSources[sourceCursor];
 	const sourceScreen = "wizard-input";
+	const cancelMessage =
+		intent === "preview" ? "Preview cancelled." : "Installation cancelled.";
 	function navigateToStep(screen: Parameters<Navigate>[0]): void {
 		setSourceError(undefined);
 		navigate(screen);
@@ -133,30 +136,27 @@ export function useInstall({
 		}
 	}
 
-	async function previewPrepared(): Promise<void> {
-		const installation = prepared.current;
-		if (previewing.current || !installation) return;
+	async function previewPrepared(atbc: boolean): Promise<void> {
+		const preview = prepared.current;
+		if (previewing.current || !preview) return;
 		previewing.current = true;
-		const { payload, selection } = installation;
+		const { payload, selection } = preview;
 		const warnings = [...payload.warnings];
 		try {
-			const profileDir = createPreviewProfile((dir) => {
-				applyThemePayload(
-					dir,
-					selectThemeTarget(
-						payload,
-						selection.options[targetCursor] ?? selection.suggested,
-						selection.sharedEntry,
-					),
-					"install",
-				);
-			});
+			const { profileDir } = prepareThemePreviewDir(
+				selectThemeTarget(
+					payload,
+					selection.options[targetCursor] ?? selection.suggested,
+					selection.sharedEntry,
+				),
+				previewAppend.current ? profile?.path : undefined,
+			);
 			discardPrepared();
 			showOverview();
 			const note = ["Preview closed.", ...warnings]
 				.filter(Boolean)
 				.join(" ");
-			await startPreviewDir(profileDir, feedback, note);
+			await startPreviewDir(profileDir, feedback, note, atbc);
 		} catch (error) {
 			reportError("preview the theme", error);
 		} finally {
@@ -165,14 +165,25 @@ export function useInstall({
 	}
 
 	function showInstallOptions(): void {
-		if (intent === "preview") {
-			queueMicrotask(() => {
-				void previewPrepared();
-			});
-			return;
-		}
 		setModeCursor(0);
-		navigateToStep({ name: "wizard-install-options" });
+		navigateToStep({
+			name:
+				intent === "preview"
+					? "wizard-preview-options"
+					: "wizard-install-options",
+		});
+	}
+
+	function choosePreviewMode(append: boolean): void {
+		previewAppend.current = append;
+		setModeCursor(0);
+		navigateToStep({ name: "wizard-preview-atbc" });
+	}
+
+	function launchPreview(atbc: boolean): void {
+		queueMicrotask(() => {
+			void previewPrepared(atbc);
+		});
 	}
 
 	async function submitSource(): Promise<void> {
@@ -205,8 +216,7 @@ export function useInstall({
 			payload = await resolveThemeInput(
 				{
 					chooseVariant: (names) => {
-						if (cancelled)
-							throw new Error("Installation cancelled.");
+						if (cancelled) throw new Error(cancelMessage);
 						return new Promise<string>((resolve, reject) => {
 							variantChoice.current = {
 								choose: (value) => {
@@ -218,9 +228,7 @@ export function useInstall({
 								cancel: () => {
 									variantChoice.current = null;
 									cancelled = true;
-									reject(
-										new Error("Installation cancelled."),
-									);
+									reject(new Error(cancelMessage));
 								},
 							};
 							setVariants(names);
@@ -269,7 +277,12 @@ export function useInstall({
 				discardPrepared();
 				navigateToStep({ name: sourceScreen });
 				break;
+			case "wizard-preview-atbc":
+				setModeCursor(previewAppend.current ? 0 : 1);
+				navigateToStep({ name: "wizard-preview-options" });
+				break;
 			case "wizard-install-options":
+			case "wizard-preview-options":
 				if (prepared.current?.selection.options.length)
 					navigateToStep({ name: "wizard-target" });
 				else {
@@ -317,6 +330,9 @@ export function useInstall({
 		goBack,
 		submitSource,
 		showInstallOptions,
+		previewAppend: previewAppend.current,
+		choosePreviewMode,
+		launchPreview,
 		applyTheme,
 		reviewReplacement: () => {
 			setModeCursor(0);

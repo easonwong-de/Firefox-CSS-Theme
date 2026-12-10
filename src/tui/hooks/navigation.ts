@@ -25,20 +25,20 @@ export function useNavigationKeys({
 	const { exit } = useApp();
 
 	useInput((input, key) => {
+		const leaving = key.escape || (key.backspace && !editing);
 		if (key.ctrl && input === "c") {
 			if (busy) busy.cancel?.();
 			else exit();
 		} else if (busy) {
-			if (key.escape || key.backspace || input === "q") busy.cancel?.();
+			if (key.escape || key.backspace) busy.cancel?.();
 		} else if (tooSmall) {
-			if (input === "q") exit();
+			if (leaving) exit();
 		} else if (screen.name === "list" && expanded) {
 			if (!key.pageUp && !key.pageDown) closeDetails();
-		} else if (key.escape || (key.backspace && !editing)) {
+		} else if (leaving && screen.name === "profile-select") {
+			exit();
+		} else if (leaving) {
 			goBack();
-		} else if (!editing && input === "q") {
-			if (screen.name === "profile-select") exit();
-			else goBack();
 		} else if (!editing && input === "?" && screen.name !== "help") {
 			setScreen({ name: "help", from: screen });
 		}

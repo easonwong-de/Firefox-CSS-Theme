@@ -20,7 +20,7 @@ export function ProfilesScreen({
 }) {
 	const { profiles, activeCounts, profileCursor, setProfileCursor } = picker;
 	const navigation = [
-		{ key: "q", label: "Quit" },
+		{ key: ["Esc", "Backspace"], label: "Quit" },
 		...(profiles.length ? [choose, select] : []),
 	];
 	return (

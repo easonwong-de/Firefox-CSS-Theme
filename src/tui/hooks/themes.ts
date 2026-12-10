@@ -4,6 +4,7 @@ import { getThemesForTarget, readMetaManifest } from "../../lib/manifest.js";
 import {
 	moveTargetOrder,
 	removeThemeTarget,
+	renameTheme as renameStoredTheme,
 	setTargetEnabled,
 } from "../../lib/store.js";
 import { targetLabels } from "../../lib/stylesheets.js";
@@ -158,6 +159,14 @@ export function useThemes(
 		});
 	}
 
+	function renameTheme(entry: InstalledThemeEntry, name: string): void {
+		mutateProfile("rename the theme", (profile) => {
+			setManifest(renameStoredTheme(profile.path, entry.id, name));
+			showOverview();
+			report(`Renamed "${entry.name}" to "${name.trim()}".`);
+		});
+	}
+
 	function update(theme?: InstalledThemeEntry): void {
 		if (!profile || !manifest) return;
 		void updateThemes({
@@ -187,6 +196,7 @@ export function useThemes(
 		toggleTheme,
 		moveTheme,
 		removeTheme,
+		renameTheme,
 		update,
 		selectTheme: (index: number) => {
 			if (index !== cursor) setExpandedThemeId(undefined);

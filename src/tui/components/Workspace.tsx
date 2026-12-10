@@ -86,7 +86,7 @@ export function Workspace({
 						Resize to at least {minimumTerminal.columns} ×{" "}
 						{minimumTerminal.rows}.
 					</Text>
-					<Text dimColor>Ctrl+C quits.</Text>
+					<Text dimColor>Esc or Ctrl+C quits.</Text>
 				</Box>
 			) : (
 				<>

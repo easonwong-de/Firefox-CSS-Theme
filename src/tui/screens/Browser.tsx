@@ -1,9 +1,16 @@
 import { Box, useInput } from "ink";
 import { useState } from "react";
+import stringWidth from "string-width";
 
 import type { ThemeRow } from "../../lib/themes.js";
 import type { StyleTarget } from "../../types.js";
-import { framePadding, visibleRange, workspaceInset } from "../lib/layout.js";
+import { hintRows } from "../components/Hint.js";
+import {
+	framePadding,
+	visibleRange,
+	workspaceInset,
+	wrappedRows,
+} from "../lib/layout.js";
 import type { KeyHintItem, OverviewFocus } from "../types.js";
 import { type ProfileAction, ProfileActions } from "./Actions.js";
 import { ThemePanel } from "./Panel.js";
@@ -11,7 +18,7 @@ import { ThemePanel } from "./Panel.js";
 export interface ThemeAction {
 	key: string;
 	label: string;
-	shortLabel?: string;
+	conditional?: boolean;
 	run: () => void;
 }
 
@@ -63,31 +70,37 @@ export function ThemeBrowser({
 	if (selected && !focusedAction && active && expanded) {
 		hints.push({ key: "Any", label: "Close details" });
 	} else if (selected && !focusedAction && active) {
-		hints.push({ key: "Enter", label: "Show details", shortLabel: "Info" });
+		hints.push({ key: "Enter", label: "Show details" });
+		const hint = ({ key, label }: ThemeAction) => ({ key, label });
 		hints.push(
-			...themeActions.map(({ key, label, shortLabel }) => ({
-				key: key,
-				label: label,
-				shortLabel: shortLabel ?? "",
-			})),
+			...themeActions.filter(({ conditional }) => !conditional).map(hint),
 		);
 		if (themes.length > 1)
-			hints.push({
-				key: ["K", "J"],
-				label: "Reorder",
-				shortLabel: "",
-				optional: true,
-			});
+			hints.push({ key: ["K", "J"], label: "Move up/down" });
+		hints.push(
+			...themeActions.filter(({ conditional }) => conditional).map(hint),
+		);
 	}
 	const hasHints = hints.length > 0;
+	const hintLines = hintRows({
+		items: hints,
+		width: contentWidth,
+		spacing: " ",
+	});
 
 	const headerRows = 2 + framePadding(rows);
 	const footerRuleRows = 1 + framePadding(rows);
 	const profileSpacing = rows >= 17 ? 1 : 0;
 	const compactActions = rows < 14 || (rows === 14 && footerRows > 1);
 	const profileRows =
-		(compactActions ? 1 : profileActions.length) + profileSpacing;
-	const panelRows = 3 + paddingY * 2 + Number(hasHints);
+		(compactActions
+			? wrappedRows(
+					profileActions.map(({ label }) => stringWidth(label) + 2),
+					width - 2,
+					2,
+				)
+			: profileActions.length) + profileSpacing;
+	const panelRows = 3 + paddingY * 2 + hintLines;
 	const available = Math.max(
 		1,
 		rows -

@@ -7,11 +7,14 @@ type Screen =
 	| { name: "unmanaged-prompt" }
 	| { name: "list" }
 	| { name: "confirm-remove"; themeId: string }
+	| { name: "rename"; themeId: string }
 	| { name: "wizard-input" }
 	| { name: "wizard-target" }
 	| { name: "wizard-variant" }
 	| { name: "wizard-css" }
 	| { name: "wizard-install-options" }
+	| { name: "wizard-preview-options" }
+	| { name: "wizard-preview-atbc" }
 	| { name: "wizard-confirm-replace" };
 
 export type ScreenState = Screen | { name: "help"; from: Screen };
@@ -22,7 +25,6 @@ export type OverviewFocus =
 export interface KeyHintItem {
 	key: string | string[];
 	label: string;
-	shortLabel?: string;
 	optional?: boolean;
 }
 
