@@ -1,44 +1,62 @@
-import { confirm, isCancel, select } from "@clack/prompts";
+/**
+ * Handles terminal prompt cancellation and theme source choices.
+ *
+ * @module
+ */
+
+import { isCancel } from "@clack/prompts";
+
+import type { ClassifiedThemeInput } from "./sources.js";
 
 export class PromptCancelled extends Error {
+	/** Creates the error raised when the user cancels a terminal prompt. */
 	constructor() {
 		super("Operation cancelled.");
 	}
 }
 
-export function canPrompt(interactive = true): boolean {
-	return Boolean(interactive && process.stdin.isTTY && process.stdout.isTTY);
+/** Checks that both terminal streams are interactive. */
+export function canPrompt(): boolean {
+	return Boolean(process.stdin.isTTY && process.stdout.isTTY);
 }
 
+/** Returns a Clack prompt result or throws when the user cancels it. */
 export function promptValue<T>(value: T): Exclude<T, symbol> {
 	if (isCancel(value)) throw new PromptCancelled();
 	return value as Exclude<T, symbol>;
 }
 
-export async function confirmAction(
-	message: string,
-	initialValue = false,
-): Promise<void> {
-	if (!promptValue(await confirm({ message, initialValue }))) {
-		throw new PromptCancelled();
+export interface ThemeSourceChoice {
+	id: "github" | "url" | "local" | "css";
+	label: string;
+	example: string;
+}
+
+export const themeSources: readonly ThemeSourceChoice[] = [
+	{ id: "github", label: "GitHub repository", example: "owner/repo" },
+	{ id: "url", label: "URL", example: "https://gist.github.com/owner/id" },
+	{ id: "local", label: "Local folder or file", example: process.cwd() },
+	{
+		id: "css",
+		label: "CSS snippet",
+		example: "#TabsToolbar { opacity: 0.9 }",
+	},
+];
+
+/**
+ * Checks the value against the selected GitHub, URL or local source
+ * constraints.
+ */
+export function validateSourceKind(
+	source: ThemeSourceChoice,
+	value: string,
+	input: ClassifiedThemeInput,
+): void {
+	if (
+		(source.id === "github" && input.kind !== "remote") ||
+		(source.id === "url" && !/^https?:\/\//i.test(value)) ||
+		(source.id === "local" && input.kind !== "local")
+	) {
+		throw new Error(`Enter a valid ${source.label}.`);
 	}
-}
-
-export async function confirmDestructiveAction(
-	message: string,
-	interactive: boolean,
-	force?: boolean,
-): Promise<void> {
-	if (force) return;
-	if (!interactive) throw new Error(`${message} Use --force to confirm.`);
-	await confirmAction(message);
-}
-
-export async function chooseThemeVariant(variants: string[]): Promise<string> {
-	return promptValue(
-		await select({
-			message: "Select a theme variant",
-			options: variants.map((value) => ({ value, label: value })),
-		}),
-	);
 }

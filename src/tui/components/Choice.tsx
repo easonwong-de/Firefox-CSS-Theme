@@ -1,10 +1,6 @@
 import { useInput } from "ink";
 
-import {
-	ChoiceList,
-	type QuestionRound,
-	QuestionTree,
-} from "./QuestionTree.js";
+import { ChoiceList, type QuestionRound, QuestionTree } from "./Tree.js";
 
 export function Choice({
 	rounds,

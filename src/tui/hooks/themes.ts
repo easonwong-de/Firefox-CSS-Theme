@@ -1,19 +1,19 @@
 import { useState } from "react";
 
-import { targetLabels } from "../../lib/stylesheets.js";
+import { getThemesForTarget, readMetaManifest } from "../../lib/manifest.js";
 import {
-	getThemesForTarget,
 	moveTargetOrder,
-	readMetaManifest,
 	removeThemeTarget,
 	setTargetEnabled,
-} from "../../theme-store.js";
+} from "../../lib/store.js";
+import { targetLabels } from "../../lib/stylesheets.js";
 import type {
 	InstalledThemeEntry,
 	ProfileInfo,
 	StyleTarget,
 	TargetBinding,
 	ThemeMetaManifest,
+	ThemeRemoval,
 } from "../../types.js";
 import type { Feedback } from "../lib/feedback.js";
 import { updateThemes } from "../lib/update.js";
@@ -134,17 +134,27 @@ export function useThemes(
 		});
 	}
 
-	function removeTheme(themeId: string, name: string): void {
-		mutateProfile("move the theme to backup", (profile) => {
+	function removeTheme(
+		themeId: string,
+		name: string,
+		removal: ThemeRemoval,
+	): void {
+		mutateProfile("remove the theme", (profile) => {
 			const { manifest: next, backupPath } = removeThemeTarget(
 				profile.path,
 				themeId,
+				undefined,
+				removal,
 			);
 			setManifest(next);
 			setExpandedThemeId(undefined);
 			setListCursor(Math.min(cursor, Math.max(0, tabItems.length - 2)));
 			showOverview();
-			report(`Moved "${name}" to ${backupPath ?? "the backup folder"}.`);
+			report(
+				removal === "delete"
+					? `Permanently deleted files for "${name}".`
+					: `Moved "${name}" to ${backupPath ?? "the backup folder"}.`,
+			);
 		});
 	}
 

@@ -1,9 +1,16 @@
 import { expect, test } from "bun:test";
 
-import { cli } from "../utils.js";
+import { cli, runCli } from "../utils.js";
 
 test("CLI command help shows supported flags and defaults", () => {
 	const cwd = process.cwd();
+	const help = cli(cwd);
+	expect(help).toContain("Usage: firefox-css-theme");
+	expect(help).toContain("--unmanaged <action>");
+	expect(help).toContain('default: "backup"');
+	expect(help).not.toContain("--force");
+	expect(help).not.toContain("--FORCE");
+	expect(help).not.toContain("--no-input");
 	const start = cli(cwd, "start", "--help");
 	expect(start).toContain("--headless");
 	expect(start).toContain("--atbc");
@@ -12,19 +19,21 @@ test("CLI command help shows supported flags and defaults", () => {
 	expect(preview).toContain("--github");
 	expect(preview).toContain("--local");
 	expect(preview).toContain("--profile");
-	expect(preview).toContain('default: "both"');
+	expect(preview).toMatch(/default:\s+"both"/);
 	expect(preview).not.toContain("<source>");
 	const install = cli(cwd, "install", "--help");
-	expect(install).toContain("--append");
+	expect(install).not.toContain("--append");
 	expect(install).toContain("--overwrite");
+	expect(install).toContain("--delete");
+	expect(install).toContain("--unmanaged <action>");
 	expect(install).toContain("--github");
 	expect(install).toContain("--local");
-	expect(install).toContain('default: "both"');
+	expect(install).toMatch(/default:\s+"both"/);
 	expect(install.indexOf("--local")).toBeLessThan(
 		install.indexOf("--github"),
 	);
 	expect(install.indexOf("--overwrite")).toBeLessThan(
-		install.indexOf("--append"),
+		install.indexOf("--delete"),
 	);
 	expect(install.indexOf('"both"')).toBeLessThan(install.indexOf('"chrome"'));
 	expect(cli(cwd, "list", "--help")).toContain("--profile");
@@ -32,4 +41,9 @@ test("CLI command help shows supported flags and defaults", () => {
 	expect(cli(cwd, "manage", "--help")).not.toContain("--target");
 	expect(cli(cwd, "remove", "--help")).not.toContain("--target");
 	expect(cli(cwd, "info", "--help")).not.toContain("--target");
+	for (const command of ["manage", "remove", "info"]) {
+		const result = runCli(cwd, command, "-p", "1");
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain("missing required argument 'theme'");
+	}
 });

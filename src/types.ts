@@ -83,14 +83,11 @@ export type ThemeTarget = "both" | StyleTarget;
 export type CreateStylesheetTarget = ThemeTarget;
 
 export interface CreateCommandOptions {
-	interactive?: boolean;
 	name?: string;
 	target?: CreateStylesheetTarget;
-	force?: boolean;
 }
 
 export interface StartCommandOptions {
-	interactive?: boolean;
 	binaryPath?: string;
 	profileName?: string;
 	headless?: boolean;
@@ -151,6 +148,7 @@ export interface ResolvedThemePayload {
 	contentEntry?: string;
 	userJsPrefs?: Record<string, UserJsPrefValue>;
 	warnings: string[];
+	/** Removes temporary files created while staging this theme. */
 	cleanup: () => void;
 }
 
@@ -161,16 +159,17 @@ export interface ThemeInputOptions {
 	variant?: string;
 }
 
+export type UnmanagedChromeAction = "backup" | "store" | "purge";
+
 export interface ProfileCommandOptions {
 	profileName?: string;
-	interactive?: boolean;
+	unmanaged?: UnmanagedChromeAction;
 }
 
 export interface InstallCommandOptions
 	extends ThemeInputOptions, ProfileCommandOptions {
-	force?: boolean;
-	append?: boolean;
-	replace?: boolean;
+	overwrite?: boolean;
+	delete?: boolean;
 }
 
 export interface PreviewCommandOptions
@@ -181,14 +180,15 @@ export interface PreviewCommandOptions
 
 export interface ListCommandOptions extends ProfileCommandOptions {
 	target?: StyleTarget;
-	force?: boolean;
 }
 
 export interface RemoveCommandOptions extends ListCommandOptions {
-	force?: boolean;
+	delete?: boolean;
 }
 
-export type UpdateCommandOptions = RemoveCommandOptions;
+export type ThemeRemoval = "backup" | "delete";
+
+export type UpdateCommandOptions = ListCommandOptions;
 
 export type ToggleCommandOptions = ListCommandOptions;
 

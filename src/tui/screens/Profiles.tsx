@@ -5,7 +5,7 @@ import { Text } from "ink";
 import type { ProfileInfo } from "../../types.js";
 import { Menu } from "../components/Menu.js";
 import { Workspace } from "../components/Workspace.js";
-import type { ProfilesWorkflow } from "../hooks/useProfiles.js";
+import type { ProfilesWorkflow } from "../hooks/profiles.js";
 import { choose, help, select } from "../lib/keys.js";
 import type { ScreenFrame } from "../types.js";
 

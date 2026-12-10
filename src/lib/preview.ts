@@ -1,10 +1,17 @@
+/**
+ * Creates temporary Firefox profiles and manages their preview sessions.
+ *
+ * @module
+ */
+
 import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getChromeDir } from "../theme-store.js";
 import { firefoxManager } from "./firefox.js";
+import { getChromeDir } from "./manifest.js";
 
+/** Creates a temporary profile and removes it if preparation fails. */
 export function createPreviewProfile(
 	prepare: (profileDir: string) => void,
 ): string {
@@ -18,6 +25,7 @@ export function createPreviewProfile(
 	}
 }
 
+/** Copies the profile's chrome directory and user.js when present. */
 function seedPreviewProfile(
 	sourceProfile: string,
 	previewProfile: string,
@@ -40,6 +48,10 @@ export function preparePreviewProfileDir(sourceProfile: string): string {
 	);
 }
 
+/**
+ * Runs Firefox until the preview closes or is cancelled, then removes the
+ * temporary profile.
+ */
 export async function runPreview({
 	profileDir,
 	binaryPath,

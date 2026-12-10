@@ -12,7 +12,7 @@ import {
 	workspaceInset,
 } from "../lib/layout.js";
 import type { KeyHintItem } from "../types.js";
-import { HintLine } from "./HintLine.js";
+import { HintLine } from "./Hint.js";
 
 export interface Notice {
 	type: "info" | "error" | "busy" | "warning";

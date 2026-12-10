@@ -1,7 +1,7 @@
 import { Text, useInput } from "ink";
 import { useState } from "react";
 
-import { SelectionWindow } from "../components/SelectionWindow.js";
+import { SelectionWindow } from "../components/Selection.js";
 import { Workspace } from "../components/Workspace.js";
 import { back } from "../lib/keys.js";
 import type { ScreenFrame } from "../types.js";
@@ -10,7 +10,7 @@ const helpLines = [
 	"Browsing",
 	"[↑/↓] Move through themes and profile actions",
 	"[Enter] Show details or run the selected action",
-	"[←/→] Switch stylesheet",
+	"[←/→] Switch between userChrome and userContent",
 	"[Home/End] First or last theme",
 	"[PgUp/PgDn] Scroll themes or details",
 	"[Esc] Go back",

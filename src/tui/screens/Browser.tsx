@@ -1,12 +1,12 @@
 import { Box, useInput } from "ink";
 import { useState } from "react";
 
-import type { ThemeRow } from "../../lib/theme-details.js";
+import type { ThemeRow } from "../../lib/themes.js";
 import type { StyleTarget } from "../../types.js";
 import { framePadding, visibleRange, workspaceInset } from "../lib/layout.js";
 import type { KeyHintItem, OverviewFocus } from "../types.js";
-import { type ProfileAction, ProfileActions } from "./ProfileActions.js";
-import { ThemePanel } from "./ThemePanel.js";
+import { type ProfileAction, ProfileActions } from "./Actions.js";
+import { ThemePanel } from "./Panel.js";
 
 export interface ThemeAction {
 	key: string;

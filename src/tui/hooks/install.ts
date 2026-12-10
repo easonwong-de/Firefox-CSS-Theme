@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
 import { createPreviewProfile } from "../../lib/preview.js";
-import { styleTargets, targetLabels } from "../../lib/stylesheets.js";
-import { themeSources, validateSourceKind } from "../../lib/theme-sources.js";
+import { themeSources, validateSourceKind } from "../../lib/prompts.js";
 import {
 	classifyThemeInput,
 	getThemeTargetSelection,
 	resolveThemeInput,
 	selectThemeTarget,
-} from "../../theme-protocols.js";
-import { applyThemePayload } from "../../theme-store.js";
-import type { ProfileInfo, ResolvedThemePayload } from "../../types.js";
+} from "../../lib/sources.js";
+import { applyThemePayload } from "../../lib/store.js";
+import { styleTargets, targetLabels } from "../../lib/stylesheets.js";
+import type {
+	ProfileInfo,
+	ResolvedThemePayload,
+	ThemeRemoval,
+} from "../../types.js";
 import {
 	errorMessage,
 	type Feedback,
@@ -90,17 +94,22 @@ export function useInstall({
 		prepared.current = null;
 	}
 
-	function applyTheme(append: boolean): void {
+	function applyTheme(removal?: ThemeRemoval): void {
 		const installation = prepared.current;
 		if (!profile || !installation) return;
 		const { payload, selection } = installation;
 		try {
 			const target =
 				selection.options[targetCursor] ?? selection.suggested;
-			const { manifest: next, entry } = applyThemePayload(
+			const {
+				manifest: next,
+				entry,
+				backupPath,
+			} = applyThemePayload(
 				profile.path,
 				selectThemeTarget(payload, target, selection.sharedEntry),
-				append ? "add" : "install",
+				removal === undefined ? "add" : "install",
+				removal,
 			);
 			discardPrepared();
 			focusEntry(next, entry);
@@ -112,6 +121,9 @@ export function useInstall({
 			report(
 				[
 					`Installed "${entry.name}" in ${locations}.`,
+					...(backupPath
+						? [`Moved existing themes to ${backupPath}.`]
+						: []),
 					...payload.warnings,
 				].join(" "),
 			);

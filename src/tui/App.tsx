@@ -3,18 +3,18 @@ import { useState } from "react";
 
 import type { ProfileInfo } from "../types.js";
 import { type Notice } from "./components/Workspace.js";
-import { useFeedback } from "./hooks/useFeedback.js";
-import { useInstall } from "./hooks/useInstall.js";
-import { useNavigationKeys } from "./hooks/useNavigationKeys.js";
-import { useProfiles } from "./hooks/useProfiles.js";
-import { useThemes } from "./hooks/useThemes.js";
+import { useFeedback } from "./hooks/feedback.js";
+import { useInstall } from "./hooks/install.js";
+import { useNavigationKeys } from "./hooks/navigation.js";
+import { useProfiles } from "./hooks/profiles.js";
+import { useThemes } from "./hooks/themes.js";
 import { isTerminalTooSmall } from "./lib/layout.js";
+import { ManageFilesScreen } from "./screens/Files.js";
 import { HelpScreen } from "./screens/Help.js";
-import { InstallScreen } from "./screens/InstallScreen.js";
-import { ManageFilesScreen } from "./screens/ManageFiles.js";
+import { InstallScreen } from "./screens/Install.js";
 import { OverviewScreen } from "./screens/Overview.js";
 import { ProfilesScreen } from "./screens/Profiles.js";
-import { RemoveThemeScreen } from "./screens/RemoveTheme.js";
+import { RemoveThemeScreen } from "./screens/Remove.js";
 import {
 	isInstallScreen,
 	type ScreenFrame,
@@ -28,7 +28,6 @@ function TuiApp({ version }: { version: string }) {
 	const [screen, setScreen] = useState<ScreenState>({
 		name: "profile-select",
 	});
-	const [confirmCursor, setConfirmCursor] = useState(1);
 	const { busy, status, feedback } = useFeedback(picker.discoveryError);
 
 	function navigate(next: ScreenState): void {
@@ -151,10 +150,12 @@ function TuiApp({ version }: { version: string }) {
 					frame={frame}
 					item={item}
 					profilePath={profile.path}
-					cursor={confirmCursor}
-					onCursor={setConfirmCursor}
-					onRemove={() =>
-						themes.removeTheme(screen.themeId, item.entry.name)
+					onRemove={(removal) =>
+						themes.removeTheme(
+							screen.themeId,
+							item.entry.name,
+							removal,
+						)
 					}
 					onCancel={goBack}
 				/>
@@ -169,10 +170,9 @@ function TuiApp({ version }: { version: string }) {
 				onInstall={install.openWizard}
 				onPreviewTheme={() => install.openWizard("preview")}
 				feedback={feedback}
-				onRemove={(themeId) => {
-					setConfirmCursor(1);
-					navigate({ name: "confirm-remove", themeId });
-				}}
+				onRemove={(themeId) =>
+					navigate({ name: "confirm-remove", themeId })
+				}
 			/>
 		)
 	);

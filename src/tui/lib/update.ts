@@ -1,4 +1,4 @@
-import { isUpdatable, updateTheme } from "../../lib/update.js";
+import { isUpdatable, updateTheme } from "../../lib/themes.js";
 import type {
 	InstalledThemeEntry,
 	StyleTarget,

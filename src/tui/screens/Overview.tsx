@@ -1,18 +1,18 @@
 import {
 	describeTheme,
 	getThemeSource,
+	isUpdatable,
 	openThemeSource,
-} from "../../lib/theme-details.js";
-import { isUpdatable } from "../../lib/update.js";
+} from "../../lib/themes.js";
 import type { ProfileInfo } from "../../types.js";
 import { Workspace } from "../components/Workspace.js";
-import type { ThemesWorkflow } from "../hooks/useThemes.js";
+import type { ThemesWorkflow } from "../hooks/themes.js";
 import type { Feedback } from "../lib/feedback.js";
 import { back, help } from "../lib/keys.js";
 import { startPreview } from "../lib/preview.js";
 import type { KeyHintItem, ScreenFrame } from "../types.js";
-import type { ProfileAction } from "./ProfileActions.js";
-import { type ThemeAction, ThemeBrowser } from "./ThemeBrowser.js";
+import type { ProfileAction } from "./Actions.js";
+import { type ThemeAction, ThemeBrowser } from "./Browser.js";
 
 export function OverviewScreen({
 	frame,

@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-import { listProfiles } from "../../lib/profiles.js";
 import {
 	countActiveThemes,
 	createEmptyManifest,
 	inspectChromeDir,
 	readMetaManifest,
-} from "../../theme-store.js";
+} from "../../lib/manifest.js";
+import { listProfiles } from "../../lib/profiles.js";
 import type { ProfileInfo, ThemeMetaManifest } from "../../types.js";
 import { errorMessage } from "../lib/feedback.js";
 

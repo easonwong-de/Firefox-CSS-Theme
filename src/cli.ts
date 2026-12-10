@@ -6,26 +6,24 @@ import path from "node:path";
 import { Command, Option } from "commander";
 
 import { createCommand } from "./commands/create.js";
+import { infoCommand } from "./commands/info.js";
 import { installCommand } from "./commands/install.js";
-import {
-	infoCommand,
-	listCommand,
-	manageCommand,
-	removeCommand,
-	updateCommand,
-} from "./commands/manage.js";
+import { listCommand } from "./commands/list.js";
+import { manageCommand } from "./commands/manage.js";
 import { startMcpServer } from "./commands/mcp.js";
 import { previewCommand } from "./commands/preview.js";
-import { profilesCommand } from "./commands/profiles.js";
+import { removeCommand } from "./commands/remove.js";
 import { startCommand } from "./commands/start.js";
+import { updateCommand } from "./commands/update.js";
 import { resolveProfileNumber } from "./lib/profiles.js";
-import { canPrompt, PromptCancelled } from "./lib/prompts.js";
+import { canPrompt } from "./lib/prompts.js";
 import { styleTargets } from "./lib/stylesheets.js";
 import type {
 	CreateCommandOptions,
 	StyleTarget,
 	ThemeInputOptions,
 	ThemeTarget,
+	UnmanagedChromeAction,
 } from "./types.js";
 
 const { version, description } = JSON.parse(
@@ -39,54 +37,51 @@ interface ProfileFlags {
 	profile?: string;
 }
 
-function interactive(): boolean {
-	return program.opts<{ input: boolean }>().input;
-}
-
 function profileOptions(options: ProfileFlags) {
-	return { profileName: options.profile, interactive: interactive() };
+	const { unmanaged } = program.opts<{ unmanaged: UnmanagedChromeAction }>();
+	return { profileName: options.profile, unmanaged };
 }
 
-function targetOptions(options: ProfileFlags & { target?: StyleTarget }) {
-	return { ...profileOptions(options), target: options.target };
-}
-
-function installSource(options: {
+function themeSource(options: {
+	local?: string | boolean;
 	github?: string;
 	url?: string;
-	local?: string | boolean;
 	css?: string;
-}): Pick<ThemeInputOptions, "source" | "css"> {
-	if (options.css !== undefined) return { css: options.css };
+}): Pick<ThemeInputOptions, "source" | "css"> | undefined {
+	if (typeof options.local === "string") return { source: options.local };
+	if (options.local === true) return { source: "." };
 	if (options.github !== undefined) return { source: options.github };
 	if (options.url !== undefined) return { source: options.url };
-	if (typeof options.local === "string") return { source: options.local };
-	return { source: "." };
+	if (options.css !== undefined) return { css: options.css };
+	return undefined;
 }
 
-function profileOption(
-	command: Command,
-	description = "Profile number from list --profile",
-): Command {
-	return command.option("-p, --profile <number>", description);
+function profileOption(command: Command): Command {
+	return command.requiredOption(
+		"-p, --profile <profile>",
+		"Required profile number from list",
+	);
+}
+
+function temporaryProfileOption(command: Command): Command {
+	return command.option(
+		"-p, --profile <profile>",
+		'Profile number from list or "temporary". Defaults to a temporary profile',
+	);
 }
 
 function profileName(selector?: string): string | undefined {
-	if (!selector || selector === "temporary") return selector;
+	if (selector === undefined || selector === "temporary") return undefined;
 	return resolveProfileNumber(selector).name;
 }
 
 function targetOption(
 	command: Command,
-	description = "Stylesheet for the selected theme",
+	description = "Choose userChrome or userContent",
 ): Command {
 	return command.addOption(
 		new Option("-t, --target <target>", description).choices(styleTargets),
 	);
-}
-
-function forceOption(command: Command): Command {
-	return command.option("-f, --force", "Skip confirmation");
 }
 
 function themeAction(name: string, description: string): Command {
@@ -94,7 +89,7 @@ function themeAction(name: string, description: string): Command {
 		program
 			.command(name)
 			.description(description)
-			.argument("[theme]", "Theme number from list"),
+			.argument("<theme>", "Theme number from list -p <number>"),
 	);
 }
 
@@ -103,9 +98,20 @@ program
 	.description(description)
 	.configureHelp({ showGlobalOptions: true })
 	.version(version, "-v, --version", "Show version number")
-	.option("--no-input", "Skip interactive prompts and use flags or defaults")
+	.addOption(
+		new Option(
+			"--unmanaged <action>",
+			"How to handle unmanaged chrome files",
+		)
+			.choices([
+				"backup",
+				"store",
+				"purge",
+			] satisfies UnmanagedChromeAction[])
+			.default("backup"),
+	)
 	.action(async () => {
-		if (!canPrompt(interactive())) {
+		if (!canPrompt()) {
 			program.outputHelp();
 			return;
 		}
@@ -113,28 +119,28 @@ program
 		await startTui(version);
 	});
 
-forceOption(
-	program
-		.command("create")
-		.description("Scaffold a new Firefox CSS theme project")
-		.option("-n, --name <name>", "Theme name")
-		.addOption(
-			new Option(
-				"-t, --target <target>",
-				"Stylesheets to include. Defaults to chrome",
-			).choices(createTargets),
-		),
-).action(async (options: CreateCommandOptions) =>
-	createCommand({ ...options, interactive: interactive() }),
-);
+program
+	.command("create")
+	.description("Scaffold a new Firefox CSS theme project")
+	.option(
+		"-n, --name <name>",
+		'Theme name. Use "." for the current directory',
+		"my-firefox-theme",
+	)
+	.addOption(
+		new Option(
+			"-t, --target <target>",
+			"Include userChrome, userContent, or both",
+		)
+			.choices(createTargets)
+			.default("chrome"),
+	)
+	.action(createCommand);
 
-profileOption(
+temporaryProfileOption(
 	program
 		.command("start")
-		.description(
-			"Launch Firefox with live stylesheet bundling and hot-reloading",
-		),
-	'Profile number, or "temporary"',
+		.description("Launch Firefox with live CSS bundling and reloading"),
 )
 	.option("-b, --binary <path>", "Path to Firefox executable")
 	.option("--headless", "Run in headless mode")
@@ -152,7 +158,6 @@ profileOption(
 			},
 		) =>
 			startCommand({
-				...profileOptions(options),
 				profileName: profileName(options.profile),
 				binaryPath: options.binary,
 				headless: options.headless,
@@ -162,84 +167,84 @@ profileOption(
 			}),
 	);
 
-forceOption(
-	profileOption(
-		program
-			.command("install")
-			.description("Install a theme into a Firefox profile")
-			.addOption(
-				new Option(
-					"--local [path]",
-					"Local folder or file. Defaults to the current directory",
-				).conflicts(["github", "url", "css"]),
-			)
-			.addOption(
-				new Option(
-					"--github <repo>",
-					"GitHub repository, such as owner/repo",
-				).conflicts(["url", "local", "css"]),
-			)
-			.addOption(
-				new Option("--url <url>", "Theme URL").conflicts([
-					"github",
-					"local",
-					"css",
-				]),
-			)
-			.addOption(
-				new Option("--css <string>", "CSS snippet").conflicts([
-					"github",
-					"url",
-					"local",
-				]),
-			)
-			.addOption(
-				new Option("-t, --target <target>", "Stylesheets to install")
-					.choices(themeTargets)
-					.default("both"),
-			)
-			.option("--variant <name>", "Select an ffcss.yaml variant"),
-	),
+profileOption(
+	program
+		.command("install")
+		.description("Install a theme into a Firefox profile"),
 )
-	.option("--overwrite", "Overwrite existing themes. This is the default")
 	.addOption(
-		new Option("--append", "Install alongside existing themes").conflicts(
-			"overwrite",
-		),
+		new Option(
+			"--local [path]",
+			"Local folder or file. Uses the current directory when no source is given",
+		).conflicts(["github", "url", "css"]),
+	)
+	.addOption(
+		new Option(
+			"--github <repo>",
+			"GitHub repository, such as owner/repo",
+		).conflicts(["url", "local", "css"]),
+	)
+	.addOption(
+		new Option("--url <url>", "Theme URL").conflicts([
+			"github",
+			"local",
+			"css",
+		]),
+	)
+	.addOption(
+		new Option("--css <string>", "CSS snippet").conflicts([
+			"github",
+			"url",
+			"local",
+		]),
+	)
+	.addOption(
+		new Option(
+			"-t, --target <target>",
+			"Install for userChrome, userContent, or both",
+		)
+			.choices(themeTargets)
+			.default("both"),
+	)
+	.option(
+		"--variant <name>",
+		"Select an ffcss.yaml variant. Defaults to the first declared",
+	)
+	.option("--overwrite", "Replace installed themes and back up the old setup")
+	.option(
+		"--delete",
+		"Permanently delete replaced themes. Requires --overwrite",
 	)
 	.action(
 		async (
 			options: ProfileFlags & {
+				local?: string | boolean;
 				github?: string;
 				url?: string;
-				local?: string | boolean;
 				css?: string;
-				target?: StyleTarget;
+				target?: ThemeTarget;
 				variant?: string;
-				force?: boolean;
-				append?: boolean;
+				overwrite?: boolean;
+				delete?: boolean;
 			},
 		) => {
-			const source = installSource(options);
 			await installCommand({
-				...source,
+				...profileOptions(options),
+				...themeSource(options),
 				target: options.target,
 				variant: options.variant,
-				...profileOptions(options),
-				force: options.force,
-				append: options.append,
+				overwrite: options.overwrite,
+				delete: options.delete,
 			});
 		},
 	);
 
 program
 	.command("preview")
-	.description(
-		"Preview a theme, or a profile setup when --profile is the only selector",
-	)
+	.description("Preview a theme or a Firefox profile setup")
 	.option(
 		"-p, --profile <number>",
-		"Preview this profile's setup. Conflicts with a theme source",
+		"Required when previewing a profile setup. Get profile numbers from list",
 	)
 	.addOption(
 		new Option(
@@ -270,180 +275,140 @@ program
 		]),
 	)
 	.addOption(
-		new Option("-t, --target <target>", "Stylesheets to preview")
+		new Option(
+			"-t, --target <target>",
+			"Preview userChrome, userContent, or both",
+		)
 			.choices(themeTargets)
 			.default("both"),
 	)
-	.option("--variant <name>", "Select an ffcss.yaml variant")
+	.option(
+		"--variant <name>",
+		"Select an ffcss.yaml variant. Defaults to the first declared",
+	)
 	.option("-b, --binary <path>", "Path to Firefox executable")
 	.action(
 		async (
 			options: ProfileFlags & {
+				local?: string | boolean;
 				github?: string;
 				url?: string;
-				local?: string | boolean;
 				css?: string;
 				target?: ThemeTarget;
 				variant?: string;
 				binary?: string;
 			},
 		) => {
-			const explicit =
-				options.github !== undefined ||
-				options.url !== undefined ||
-				options.local !== undefined ||
-				options.css !== undefined;
-			await previewCommand({
-				...(options.profile && !explicit
-					? { setup: true }
-					: explicit || !interactive()
-						? installSource(options)
-						: {}),
+			const source = themeSource(options);
+			if (source === undefined && options.profile === undefined) {
+				throw new Error(
+					"Specify --profile <number> or a theme source.",
+				);
+			}
+			return previewCommand({
+				profileName: options.profile,
+				...source,
 				target: options.target,
 				variant: options.variant,
-				...profileOptions(options),
 				binaryPath: options.binary,
 			});
 		},
 	);
 
-forceOption(
-	targetOption(
-		program
-			.command("list")
-			.alias("ls")
-			.description(
-				"List numbered profiles, or themes numbered across both stylesheets",
-			)
-			.option(
-				"-p, --profile [number]",
-				"Themes in this profile. Omit the number to list profiles",
-			),
-		"Show one stylesheet. Numbers stay shared across both",
-	),
-).action(
-	async (options: {
-		profile?: string | boolean;
-		target?: StyleTarget;
-		force?: boolean;
-	}) => {
-		if (options.profile === true) {
-			await profilesCommand();
-			return;
-		}
-		await listCommand({
-			...targetOptions({
-				profile:
-					typeof options.profile === "string"
-						? options.profile
-						: undefined,
-				target: options.target,
-			}),
-			force: options.force,
-		});
-	},
-);
-
-forceOption(
-	themeAction(
-		"remove",
-		"Remove an installed theme or stylesheet binding",
-	).aliases(["rm", "uninstall"]),
-).action(
-	async (
-		theme: string | undefined,
-		options: ProfileFlags & { force?: boolean },
-	) =>
-		removeCommand(theme, {
-			...profileOptions(options),
-			force: options.force,
-		}),
-);
-
-forceOption(
-	profileOption(
-		program
-			.command("update")
-			.description("Update one remote theme, or every remote theme")
-			.argument("[theme]", "Theme number from list"),
-	),
-).action(
-	async (
-		theme: string | undefined,
-		options: ProfileFlags & { force?: boolean },
-	) =>
-		updateCommand(theme, {
-			...profileOptions(options),
-			force: options.force,
-		}),
-);
-
-forceOption(
-	themeAction("manage", "Move, enable, or disable a theme binding")
-		.addOption(
-			new Option("--up", "Move the binding up").conflicts([
-				"down",
-				"enable",
-				"disable",
-			]),
+targetOption(
+	program
+		.command("list")
+		.alias("ls")
+		.description(
+			"List numbered profiles or themes for userChrome and userContent",
 		)
-		.addOption(
-			new Option("--down", "Move the binding down").conflicts([
-				"up",
-				"enable",
-				"disable",
-			]),
-		)
-		.addOption(
-			new Option("--enable", "Enable the binding").conflicts([
-				"up",
-				"down",
-				"disable",
-			]),
-		)
-		.addOption(
-			new Option("--disable", "Disable the binding").conflicts([
-				"up",
-				"down",
-				"enable",
-			]),
-		),
-).action(
-	async (
-		theme: string | undefined,
-		options: ProfileFlags & {
-			force?: boolean;
-			up?: boolean;
-			down?: boolean;
-			enable?: boolean;
-			disable?: boolean;
-		},
-	) =>
-		manageCommand(theme, {
-			...profileOptions(options),
-			force: options.force,
-			up: options.up,
-			down: options.down,
-			enable: options.enable,
-			disable: options.disable,
-		}),
+		.option("-p, --profile <number>", "List themes in this profile"),
+	"Show userChrome or userContent. Theme numbers stay shared",
+).action(async (options: ProfileFlags & { target?: StyleTarget }) =>
+	listCommand({ ...profileOptions(options), target: options.target }),
 );
 
-forceOption(themeAction("info", "Print details for a theme number"))
-	.option("--open", "Open the theme source")
+themeAction("remove", "Remove a theme from userChrome or userContent")
+	.aliases(["rm", "uninstall"])
+	.option(
+		"--delete",
+		"Permanently delete files once the theme is absent from both userChrome and userContent",
+	)
 	.action(
-		async (
-			theme: string | undefined,
-			options: ProfileFlags & { open?: boolean; force?: boolean },
-		) =>
-			infoCommand(theme, {
+		async (theme: string, options: ProfileFlags & { delete?: boolean }) =>
+			removeCommand(theme, {
 				...profileOptions(options),
-				open: options.open,
-				force: options.force,
+				delete: options.delete,
 			}),
 	);
 
 profileOption(
+	program
+		.command("update")
+		.description("Update one remote theme, or every remote theme")
+		.argument(
+			"[theme]",
+			"Theme number from list -p <number>. Defaults to all remote themes",
+		),
+).action(async (theme: string | undefined, options: ProfileFlags) =>
+	updateCommand(theme, profileOptions(options)),
+);
+
+themeAction("manage", "Move, enable, or disable a theme")
+	.addOption(
+		new Option("--up", "Move the theme up").conflicts([
+			"down",
+			"enable",
+			"disable",
+		]),
+	)
+	.addOption(
+		new Option("--down", "Move the theme down").conflicts([
+			"up",
+			"enable",
+			"disable",
+		]),
+	)
+	.addOption(
+		new Option("--enable", "Enable the theme").conflicts([
+			"up",
+			"down",
+			"disable",
+		]),
+	)
+	.addOption(
+		new Option("--disable", "Disable the theme").conflicts([
+			"up",
+			"down",
+			"enable",
+		]),
+	)
+	.action(
+		async (
+			theme: string,
+			options: ProfileFlags & {
+				up?: boolean;
+				down?: boolean;
+				enable?: boolean;
+				disable?: boolean;
+			},
+		) =>
+			manageCommand(theme, {
+				...profileOptions(options),
+				up: options.up,
+				down: options.down,
+				enable: options.enable,
+				disable: options.disable,
+			}),
+	);
+
+themeAction("info", "Print details for a theme number")
+	.option("--open", "Open the theme source")
+	.action(async (theme: string, options: ProfileFlags & { open?: boolean }) =>
+		infoCommand(theme, { ...profileOptions(options), open: options.open }),
+	);
+
+temporaryProfileOption(
 	program
 		.command("mcp")
 		.description("Start the Model Context Protocol (MCP) server"),
@@ -475,6 +440,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-	console.error(error instanceof Error ? error.message : String(error));
-	process.exitCode = error instanceof PromptCancelled ? 130 : 1;
+	console.error(
+		`error: ${error instanceof Error ? error.message : String(error)}`,
+	);
+	process.exitCode = 1;
 });

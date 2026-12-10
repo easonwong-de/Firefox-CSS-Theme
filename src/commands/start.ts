@@ -4,11 +4,12 @@ import path from "node:path";
 import { log } from "@clack/prompts";
 
 import { firefoxManager } from "../lib/firefox.js";
-import { compileCssFile } from "../lib/stylesheets.js";
-import { listProfiles, selectProfile } from "../lib/profiles.js";
-import { canPrompt } from "../lib/prompts.js";
 import { ROOT_USER_CHROME_ID, ROOT_USER_CONTENT_ID } from "../lib/registry.js";
-import { stylesheetNames, styleTargets } from "../lib/stylesheets.js";
+import {
+	compileCssFile,
+	stylesheetNames,
+	styleTargets,
+} from "../lib/stylesheets.js";
 import { fileWatcher, type WatchedTarget } from "../lib/watcher.js";
 import type { StartCommandOptions, StyleTarget } from "../types.js";
 
@@ -136,18 +137,8 @@ function createWatchTarget(
 export async function startCommand(
 	options: StartCommandOptions = {},
 ): Promise<void> {
-	let profileName = options.profileName;
-
-	if (!profileName && canPrompt(options.interactive)) {
-		const profiles = listProfiles();
-		if (profiles.length > 0) {
-			const selected = await selectProfile(profiles, {
-				includeTemp: true,
-			});
-			if (selected !== "temporary") profileName = selected;
-		}
-	}
-	if (profileName === "temporary") profileName = undefined;
+	const profileName =
+		options.profileName === "temporary" ? undefined : options.profileName;
 
 	if (profileName) {
 		log.info(`Using profile: ${profileName}`);

@@ -4,7 +4,7 @@ A Firefox CSS theme scaffolded with [firefox-css-theme](https://github.com/eason
 
 ## Development
 
-Start Firefox with live stylesheet reloading:
+Start Firefox with live CSS reloading:
 
 ```bash
 npm install
@@ -13,8 +13,9 @@ npm run start
 
 ## Installation
 
-Install compiled stylesheets into your Firefox profile:
+Install the theme into your Firefox profile:
 
 ```bash
-npm run install:theme
+npx firefox-css-theme list
+npm run install:theme -- --profile 1
 ```

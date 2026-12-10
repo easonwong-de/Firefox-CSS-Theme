@@ -1,15 +1,23 @@
+/**
+ * Describes installed themes, opens their source locations and refreshes remote
+ * themes.
+ *
+ * @module
+ */
+
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
-import { parseGitHubSpec } from "../protocols/inputs.js";
-import { getThemesStorageDir } from "../store/manifest.js";
 import type {
 	InstalledThemeEntry,
 	TargetBinding,
 	ThemeSourceInfo,
 } from "../types.js";
+import { getThemesStorageDir } from "./manifest.js";
+import { parseGitHubSpec, resolveRemoteUpdatePayload } from "./sources.js";
+import { replaceThemePayloadInPlace } from "./store.js";
 
 export interface ThemeRow {
 	entry: InstalledThemeEntry;
@@ -18,6 +26,10 @@ export interface ThemeRow {
 
 const executeFile = promisify(execFile);
 
+/**
+ * Finds the first valid HTTP source URL or expands a GitHub shorthand
+ * reference.
+ */
 function getRemoteSourceUrl({
 	repoUrl,
 	repo,
@@ -33,6 +45,7 @@ function getRemoteSourceUrl({
 		: undefined;
 }
 
+/** Locates the upstream source or the corresponding local stylesheet. */
 export function getThemeSource(
 	profileDir: string,
 	{ entry, binding }: ThemeRow,
@@ -50,6 +63,7 @@ export function getThemeSource(
 	);
 }
 
+/** Opens the theme source with the platform's default URL handler. */
 export async function openThemeSource(url: URL): Promise<void> {
 	if (process.platform === "win32") {
 		await executeFile("rundll32.exe", [
@@ -63,11 +77,16 @@ export async function openThemeSource(url: URL): Promise<void> {
 	}
 }
 
+/**
+ * Formats a valid timestamp in the current locale and preserves unrecognised
+ * values.
+ */
 function formatDate(iso: string): string {
 	const date = new Date(iso);
 	return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
+/** Builds display rows for an installed theme's source, revision and dates. */
 export function describeTheme(
 	profileDir: string,
 	row: ThemeRow,
@@ -94,4 +113,30 @@ export function describeTheme(
 		["Updated", updated ? formatDate(updated) : "Unavailable"],
 	);
 	return details;
+}
+
+/** Reports whether the installed theme records a remote repository reference. */
+export function isUpdatable({ source }: InstalledThemeEntry): boolean {
+	return source.type === "remote" && Boolean(source.repo);
+}
+
+/**
+ * Refreshes a remote theme in place and releases its staged files, even if
+ * cancelled.
+ */
+export async function updateTheme(
+	profilePath: string,
+	theme: InstalledThemeEntry,
+	signal?: AbortSignal,
+) {
+	if (signal?.aborted) return;
+	const target =
+		!theme.targets.chrome && theme.targets.content ? "content" : "chrome";
+	const payload = await resolveRemoteUpdatePayload(theme.source, target);
+	try {
+		if (!signal?.aborted)
+			return replaceThemePayloadInPlace(profilePath, theme.id, payload);
+	} finally {
+		payload.cleanup();
+	}
 }

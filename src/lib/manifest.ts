@@ -1,3 +1,10 @@
+/**
+ * Validates and stores each profile's theme manifest and resolves its numbered
+ * themes.
+ *
+ * @module
+ */
+
 import {
 	existsSync,
 	mkdirSync,
@@ -9,7 +16,6 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import { styleTargets } from "../lib/stylesheets.js";
 import type {
 	ChromeDirState,
 	InstalledThemeEntry,
@@ -17,6 +23,7 @@ import type {
 	TargetBinding,
 	ThemeMetaManifest,
 } from "../types.js";
+import { styleTargets } from "./stylesheets.js";
 
 export const META_FILENAME = "firefox-css-theme.json";
 export const MANAGED_DIR_NAME = ".firefox-css-theme";
@@ -151,8 +158,8 @@ export function getThemesForTarget(
 }
 
 /**
- * Returns all target bindings numbered consecutively across userChrome followed
- * by userContent so every item has a unique number.
+ * Returns all themes numbered consecutively across userChrome followed by
+ * userContent so every item has a unique number.
  */
 export function getNumberedTargetItems(
 	manifest: ThemeMetaManifest,
@@ -171,7 +178,7 @@ export function getNumberedTargetItems(
 		: all;
 }
 
-/** Resolves a 1-based theme number from `list` to its stylesheet binding. */
+/** Resolves a 1-based theme number from `list -p <number>`. */
 export function resolveTargetSelection(
 	manifest: ThemeMetaManifest,
 	selector: string,
@@ -179,14 +186,14 @@ export function resolveTargetSelection(
 ): NumberedTargetItem {
 	const trimmed = selector.trim();
 	if (!/^[1-9]\d*$/.test(trimmed)) {
-		throw new Error("Use a theme number. Run `list` to see theme numbers.");
+		throw new Error("Use a theme number from `list -p <number>`.");
 	}
 	const match = getNumberedTargetItems(manifest, explicitTarget).find(
 		(item) => item.index === Number(trimmed),
 	);
 	if (!match) {
 		throw new Error(
-			`Theme ${trimmed} not found. Run \`list\` to see theme numbers.`,
+			`Theme ${trimmed} not found. Get theme numbers with \`list -p <number>\`.`,
 		);
 	}
 	return match;
@@ -201,7 +208,7 @@ export function resolveThemeBySelector(
 	return resolveTargetSelection(manifest, selector, target).entry;
 }
 
-/** Counts themes with at least one enabled stylesheet binding. */
+/** Counts themes enabled for userChrome or userContent. */
 export function countActiveThemes(profileDir: string): number {
 	return readMetaManifest(profileDir).themes.filter((theme) =>
 		styleTargets.some((target) => theme.targets[target]?.enabled),

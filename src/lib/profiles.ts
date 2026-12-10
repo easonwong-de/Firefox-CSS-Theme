@@ -1,3 +1,9 @@
+/**
+ * Discovers Firefox profiles and resolves which profile to use.
+ *
+ * @module
+ */
+
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,6 +52,10 @@ export function listProfiles(customConfigDir?: string): ProfileInfo[] {
 	let currentSection: string | null = null;
 	let currentProfileData: Partial<ProfileInfo> = {};
 
+	/**
+	 * Records a complete profile and resolves its path relative to the
+	 * configuration directory.
+	 */
 	const pushProfileRecord = (): void => {
 		if (
 			currentSection?.toLowerCase().startsWith("profile") &&
@@ -94,25 +104,26 @@ export function getProfileDir(profileName: string): string {
 	return findProfile(profileName, listProfiles()).path;
 }
 
-/** Resolves a 1-based profile number from `list --profile`. */
+/** Resolves a 1-based profile number from `list`. */
 export function resolveProfileNumber(
 	selector: string,
 	profiles = listProfiles(),
 ): ProfileInfo {
 	if (!/^[1-9]\d*$/.test(selector)) {
 		throw new Error(
-			"Use a profile number. Run `list --profile` to see profile numbers.",
+			"Use a profile number. Run `list` to see profile numbers.",
 		);
 	}
 	const profile = profiles[Number(selector) - 1];
 	if (!profile) {
 		throw new Error(
-			`Profile ${selector} not found. Run \`list --profile\` to see profile numbers.`,
+			`Profile ${selector} not found. Run \`list\` to see profile numbers.`,
 		);
 	}
 	return profile;
 }
 
+/** Finds a profile by name and lists available names if it is missing. */
 export function findProfile(
 	profileName: string,
 	profiles: ProfileInfo[],
@@ -185,11 +196,16 @@ export async function selectProfile(
 	return promptValue(selected);
 }
 
+/**
+ * Selects a numbered profile or falls back to the default or first detected
+ * profile.
+ */
 export async function resolveTargetProfile(
 	profileNumber?: string,
 ): Promise<ProfileInfo> {
 	const profiles = listProfiles();
-	if (profileNumber) return resolveProfileNumber(profileNumber, profiles);
+	if (profileNumber !== undefined)
+		return resolveProfileNumber(profileNumber, profiles);
 
 	const fallback =
 		profiles.find((profile) => profile.isDefault) ?? profiles[0];

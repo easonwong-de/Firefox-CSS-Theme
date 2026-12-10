@@ -1,30 +1,35 @@
 import { Box, Text } from "ink";
+import { useState } from "react";
 
-import { describeTheme, type ThemeRow } from "../../lib/theme-details.js";
+import { describeTheme, type ThemeRow } from "../../lib/themes.js";
+import type { ThemeRemoval } from "../../types.js";
 import { Choice } from "../components/Choice.js";
 import { Workspace } from "../components/Workspace.js";
 import { back, choose, select } from "../lib/keys.js";
 import { terminalText } from "../lib/layout.js";
 import type { ScreenFrame } from "../types.js";
 
+const options = [
+	{ label: "Move to backup folder", value: "backup" },
+	{ label: "Permanently delete files", value: "delete" },
+	{ label: "Cancel", value: "cancel" },
+] as const;
+
 export function RemoveThemeScreen({
 	frame,
 	item,
 	profilePath,
-	cursor,
-	onCursor,
 	onRemove,
 	onCancel,
 }: {
 	frame: ScreenFrame;
 	item: ThemeRow;
 	profilePath: string;
-	cursor: number;
-	onCursor: (cursor: number) => void;
-	onRemove: () => void;
+	onRemove: (removal: ThemeRemoval) => void;
 	onCancel: () => void;
 }) {
 	const { entry } = item;
+	const [cursor, setCursor] = useState(options.length - 1);
 	return (
 		<Workspace
 			{...frame}
@@ -34,7 +39,7 @@ export function RemoveThemeScreen({
 		>
 			<Box flexDirection="column" flexShrink={0} marginTop={1}>
 				{describeTheme(profilePath, item)
-					.slice(0, Math.max(1, frame.rows - 9))
+					.slice(0, Math.max(1, frame.rows - 10))
 					.map(([label, value]) => (
 						<Text key={label} wrap="truncate-end">
 							<Text dimColor>{label}: </Text>
@@ -46,12 +51,16 @@ export function RemoveThemeScreen({
 				rounds={[
 					{
 						title: "",
-						items: ["Move to backup folder", "Cancel"],
+						items: options.map(({ label }) => label),
 						cursor,
 					},
 				]}
-				onCursor={onCursor}
-				onChoose={(index) => (index === 0 ? onRemove() : onCancel())}
+				onCursor={setCursor}
+				onChoose={(index) => {
+					const { value } = options[index];
+					if (value === "cancel") onCancel();
+					else onRemove(value);
+				}}
 				active={frame.active}
 			/>
 		</Workspace>

@@ -16,7 +16,7 @@ import {
 	visibleRange,
 	workspaceInset,
 } from "../lib/layout.js";
-import { SelectionWindow } from "./SelectionWindow.js";
+import { SelectionWindow } from "./Selection.js";
 
 const segmenter = new Intl.Segmenter();
 

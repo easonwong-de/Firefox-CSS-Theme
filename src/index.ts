@@ -23,21 +23,25 @@ export {
 	startCommand,
 } from "./commands/start.js";
 export { installCommand } from "./commands/install.js";
+export { infoCommand } from "./commands/info.js";
 export {
 	listCommand,
+	listProfileSummaries as profilesCommand,
+} from "./commands/list.js";
+export {
 	manageCommand,
 	moveCommand,
-	removeCommand,
-	infoCommand,
 	toggleCommand,
-	updateCommand,
 } from "./commands/manage.js";
+export { removeCommand } from "./commands/remove.js";
+export { updateCommand } from "./commands/update.js";
 export {
 	preparePreviewProfileDir,
 	previewCommand,
 } from "./commands/preview.js";
-export { profilesCommand } from "./commands/profiles.js";
 export { startMcpServer } from "./commands/mcp.js";
 export { startTui } from "./tui/App.js";
-export * from "./theme-store.js";
-export * from "./theme-protocols.js";
+export * from "./lib/store.js";
+export * from "./lib/manifest.js";
+export * from "./lib/bundles.js";
+export * from "./lib/sources.js";
