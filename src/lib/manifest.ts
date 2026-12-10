@@ -178,7 +178,7 @@ export function getNumberedTargetItems(
 		: all;
 }
 
-/** Resolves a 1-based theme number from `list -p <number>`. */
+/** Resolves a 1-based theme number from `list --profile <number>`. */
 export function resolveTargetSelection(
 	manifest: ThemeMetaManifest,
 	selector: string,
@@ -186,14 +186,14 @@ export function resolveTargetSelection(
 ): NumberedTargetItem {
 	const trimmed = selector.trim();
 	if (!/^[1-9]\d*$/.test(trimmed)) {
-		throw new Error("Use a theme number from `list -p <number>`.");
+		throw new Error("Use a theme number from `list --profile <number>`.");
 	}
 	const match = getNumberedTargetItems(manifest, explicitTarget).find(
 		(item) => item.index === Number(trimmed),
 	);
 	if (!match) {
 		throw new Error(
-			`Theme ${trimmed} not found. Get theme numbers with \`list -p <number>\`.`,
+			`Theme ${trimmed} not found. Get theme numbers with \`list --profile <number>\`.`,
 		);
 	}
 	return match;

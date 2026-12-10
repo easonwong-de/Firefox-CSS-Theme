@@ -36,7 +36,9 @@ export async function resolveManagedSelection(
 	options: ListCommandOptions,
 ) {
 	if (!selector)
-		throw new Error("Specify a theme number from `list -p <number>`.");
+		throw new Error(
+			"Specify a theme number from `list --profile <number>`.",
+		);
 	const profile = await resolveManagedProfile(options);
 	const item = resolveTargetSelection(
 		profile.manifest,

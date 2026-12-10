@@ -89,7 +89,7 @@ function themeAction(name: string, description: string): Command {
 		program
 			.command(name)
 			.description(description)
-			.argument("<theme>", "Theme number from list -p <number>"),
+			.argument("<theme>", "Theme number from list --profile <number>"),
 	);
 }
 
@@ -348,7 +348,7 @@ profileOption(
 		.description("Update one remote theme, or every remote theme")
 		.argument(
 			"[theme]",
-			"Theme number from list -p <number>. Defaults to all remote themes",
+			"Theme number from list --profile <number>. Defaults to all remote themes",
 		),
 ).action(async (theme: string | undefined, options: ProfileFlags) =>
 	updateCommand(theme, profileOptions(options)),

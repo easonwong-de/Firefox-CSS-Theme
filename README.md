@@ -24,11 +24,10 @@ a non-zero exit status. Running without a subcommand opens the TUI in a terminal
 and prints help when a terminal is unavailable.
 
 ```bash
-npx firefox-css-theme list
 npx firefox-css-theme install --profile 1 --github owner/repo
-npx firefox-css-theme preview --profile 1
+npx firefox-css-theme preview --github owner/repo
 npx firefox-css-theme update --profile 1
-npx firefox-css-theme list -p 1
+npx firefox-css-theme list --profile 1
 npx firefox-css-theme remove 1 --profile 1
 ```
 
@@ -76,7 +75,7 @@ Or add it to your MCP client config:
 ## CLI Reference
 
 > [!TIP]
-> Find profile numbers with `list` and theme numbers with `list -p <number>`.
+> Find profile numbers with `list` and theme numbers with `list --profile <number>`.
 
 ### Global options
 
@@ -152,14 +151,14 @@ Move, enable or disable a theme in userChrome or userContent.
 manage <theme> --profile <number> (--up | --down | --enable | --disable)
 ```
 
-| Option                   | Description                          | Default  |
-| ------------------------ | ------------------------------------ | -------- |
-| `<theme>`                | Theme number from `list -p <number>` | required |
-| `-p, --profile <number>` | Profile number from `list`           | required |
-| `--up`                   | Move the theme up                    | off      |
-| `--down`                 | Move the theme down                  | off      |
-| `--enable`               | Enable the theme                     | off      |
-| `--disable`              | Disable the theme                    | off      |
+| Option                   | Description                                 | Default  |
+| ------------------------ | ------------------------------------------- | -------- |
+| `<theme>`                | Theme number from `list --profile <number>` | required |
+| `-p, --profile <number>` | Profile number from `list`                  | required |
+| `--up`                   | Move the theme up                           | off      |
+| `--down`                 | Move the theme down                         | off      |
+| `--enable`               | Enable the theme                            | off      |
+| `--disable`              | Disable the theme                           | off      |
 
 ```bash
 npx firefox-css-theme manage 2 --profile 1 --up
@@ -176,7 +175,7 @@ remove <theme> --profile <number> [--delete]
 
 | Option                   | Description                                                                | Default  |
 | ------------------------ | -------------------------------------------------------------------------- | -------- |
-| `<theme>`                | Theme number from `list -p <number>`                                       | required |
+| `<theme>`                | Theme number from `list --profile <number>`                                | required |
 | `-p, --profile <number>` | Profile number from `list`                                                 | required |
 | `--delete`               | Permanently delete theme files once absent from userChrome and userContent | off      |
 
@@ -187,7 +186,7 @@ npx firefox-css-theme remove 2 --profile 1 --delete
 
 ### LIST
 
-List Firefox profiles. Use `-p` to list themes in a profile. The alias is `ls`.
+List Firefox profiles. Use `--profile` to list themes in a profile. The alias is `ls`.
 
 ```
 list [--profile <number> [--target chrome|content]]
@@ -200,7 +199,7 @@ list [--profile <number> [--target chrome|content]]
 
 ```bash
 npx firefox-css-theme list
-npx firefox-css-theme list -p 1
+npx firefox-css-theme list --profile 1
 ```
 
 ### INFO
@@ -211,11 +210,11 @@ Show an installed theme’s details or open its source.
 info <theme> --profile <number> [--open]
 ```
 
-| Option                   | Description                          | Default  |
-| ------------------------ | ------------------------------------ | -------- |
-| `<theme>`                | Theme number from `list -p <number>` | required |
-| `-p, --profile <number>` | Profile number from `list`           | required |
-| `--open`                 | Open the theme source                | off      |
+| Option                   | Description                                 | Default  |
+| ------------------------ | ------------------------------------------- | -------- |
+| `<theme>`                | Theme number from `list --profile <number>` | required |
+| `-p, --profile <number>` | Profile number from `list`                  | required |
+| `--open`                 | Open the theme source                       | off      |
 
 ```bash
 npx firefox-css-theme info 1 --profile 1
@@ -230,10 +229,10 @@ Update one remote theme or all remote themes.
 update [theme] --profile <number>
 ```
 
-| Option                   | Description                          | Default           |
-| ------------------------ | ------------------------------------ | ----------------- |
-| `[theme]`                | Theme number from `list -p <number>` | all remote themes |
-| `-p, --profile <number>` | Profile number from `list`           | required          |
+| Option                   | Description                                 | Default           |
+| ------------------------ | ------------------------------------------- | ----------------- |
+| `[theme]`                | Theme number from `list --profile <number>` | all remote themes |
+| `-p, --profile <number>` | Profile number from `list`                  | required          |
 
 ```bash
 npx firefox-css-theme update --profile 1
