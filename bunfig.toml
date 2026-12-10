@@ -1,3 +1,6 @@
+[run]
+shell = "bun"
+
 [fmt]
 endOfLine = "lf"
 objectWrap = "collapse"

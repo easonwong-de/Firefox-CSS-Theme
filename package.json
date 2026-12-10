@@ -24,7 +24,7 @@
 		"templates"
 	],
 	"scripts": {
-		"build": "tsc --noEmit false && node --input-type=module -e \"import { cpSync, rmSync } from 'node:fs'; cpSync('dist/src', 'dist', { recursive: true }); for (const dir of ['dist/src', 'dist/tests']) rmSync(dir, { recursive: true });\"",
+		"build": "tsc -p tsconfig.json",
 		"format": "bun fmt",
 		"prepublishOnly": "bun run build",
 		"start": "bun run build && node dist/cli.js",

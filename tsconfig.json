@@ -4,16 +4,13 @@
 		"module": "NodeNext",
 		"moduleResolution": "NodeNext",
 		"lib": ["ES2022", "DOM"],
-		"types": ["node", "bun"],
 		"jsx": "react-jsx",
 		"outDir": "./dist",
-		"rootDir": ".",
-		"noEmit": true,
-		"noEmitOnError": true,
+		"rootDir": "./src",
 		"strict": true,
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true
 	},
-	"include": ["src/**/*", "tests/**/*"]
+	"include": ["src/**/*"]
 }
