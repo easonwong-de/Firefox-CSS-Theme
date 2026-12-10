@@ -44,12 +44,12 @@ export function OverviewScreen({
 	const profileActions: ProfileAction[] = [
 		{ id: "install", label: "Install a theme…", run: onInstall },
 		{ id: "preview-theme", label: "Preview a theme…", run: onPreviewTheme },
+		{ id: "preview", label: "Preview profile setup…", run: onPreviewSetup },
 		{
 			id: "update",
 			label: "Update all remote themes",
 			run: () => themes.update(),
 		},
-		{ id: "preview", label: "Preview profile setup…", run: onPreviewSetup },
 	];
 	const themeActions: ThemeAction[] = [];
 	if (current) {
