@@ -8,6 +8,6 @@
 		"install:theme": "firefox-css-theme install --local ."
 	},
 	"devDependencies": {
-		"firefox-css-theme": "^0.5.0"
+		"firefox-css-theme": "^0.5.1"
 	}
 }
