@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/firefox-css-theme)](https://www.npmjs.com/package/firefox-css-theme)
 [![Test](https://github.com/easonwong-de/Firefox-CSS-Theme/actions/workflows/test.yml/badge.svg)](https://github.com/easonwong-de/Firefox-CSS-Theme/actions/workflows/test.yml)
 
-A toolkit for installing, managing, and live-debugging Firefox CSS themes. An MCP server is also available for agentic DOM inspection and live styling.
+A toolkit for installing, managing, and building Firefox CSS themes. An MCP server is also available for agentic DOM inspection and live styling.
 
 ## Getting Started
 
@@ -21,11 +21,11 @@ npx firefox-css-theme
 You can also run these commands directly.
 
 ```bash
+npx firefox-css-theme list --profile 1
 npx firefox-css-theme install --profile 1 --github owner/repo
 npx firefox-css-theme preview --github owner/repo
 npx firefox-css-theme update --profile 1
-npx firefox-css-theme list --profile 1
-npx firefox-css-theme remove 1 --profile 1
+npx firefox-css-theme remove --profile 1 --theme 1
 ```
 
 ### For Theme Authors
@@ -58,55 +58,96 @@ codex mcp add firefox-css-theme -- npx -y firefox-css-theme mcp
 
 Or add it to your MCP client config:
 
+<!-- prettier-ignore -->
 ```json
 {
-	"mcpServers": {
-		"firefox-css-theme": {
-			"command": "npx",
-			"args": ["-y", "firefox-css-theme", "mcp"]
-		}
-	}
+  "mcpServers": {
+    "firefox-css-theme": {
+      "command": "npx",
+      "args": ["-y", "firefox-css-theme", "mcp"]
+    }
+  }
 }
 ```
 
 ## CLI Reference
 
-> [!TIP]
-> Find profile numbers with `list` and theme numbers with `list --profile <number>`.
-
 ### Global options
 
 Use these flags with any subcommand.
 
-| Option                 | Description                                                                                                                   | Default  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `-v, --version`        | Show the version number                                                                                                       | off      |
-| `--unmanaged <action>` | `backup` moves unmanaged chrome files to a backup, `store` keeps them as a custom theme, and `purge` permanently deletes them | `backup` |
-| `-h, --help`           | Show help                                                                                                                     | off      |
+| Option                 | Description                                                                                                                                                  | Default |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `-v, --version`        | Show the version number                                                                                                                                      | off     |
+| `-h, --help`           | Show help                                                                                                                                                    | off     |
+| `--unmanaged <action>` | `error` stops when unmanaged chrome files exist, `backup` moves them to a backup, `store` keeps them as a custom theme, and `purge` permanently deletes them | `error` |
+
+### LIST
+
+Alias: `ls`
+
+List Firefox profiles. Use `--profile` to list themes in a profile.
+
+```
+list [--profile <number> [--target both|chrome|content]]
+```
+
+| Option                   | Description                                                      | Default |
+| ------------------------ | ---------------------------------------------------------------- | ------- |
+| `-p, --profile <number>` | List themes in the numbered profile                              |         |
+| `--target <target>`      | Show both, userChrome, or userContent. Theme numbers stay shared | `both`  |
+
+```bash
+npx firefox-css-theme list
+npx firefox-css-theme list --profile 1
+```
+
+### INFO
+
+Alias: `show`
+
+Show an installed theme’s details or open its source.
+
+```
+info --profile <number> --theme <number> [--open]
+```
+
+| Option                   | Description                                 | Default  |
+| ------------------------ | ------------------------------------------- | -------- |
+| `-p, --profile <number>` | Profile number from `list`                  | required |
+| `-t, --theme <number>`   | Theme number from `list --profile <number>` | required |
+| `-o, --open`             | Open the theme source                       | off      |
+
+```bash
+npx firefox-css-theme info --profile 1 --theme 1
+npx firefox-css-theme info --profile 1 --theme 1 --open
+```
 
 ### INSTALL
 
-Install a theme alongside existing themes in a Firefox profile.
+Aliases: `i`, `add`
+
+Install a theme.
 
 ```
 install --profile <number>
-        [--local [path] | --github <owner/repo> | --url <url> | --css <css>]
+        [--github <owner/repo> | --url <url> | --local [path] | --css <css>]
         [--target both|chrome|content]
         [--variant <name>]
         [--overwrite [--delete]]
 ```
 
-| Option                   | Description                                                   | Default           |
-| ------------------------ | ------------------------------------------------------------- | ----------------- |
-| `-p, --profile <number>` | Profile number from `list`                                    | required          |
-| `--local [path]`         | Local CSS file or theme directory                             | current directory |
-| `--github <owner/repo>`  | GitHub repository                                             |                   |
-| `--url <url>`            | Theme URL                                                     |                   |
-| `--css <css>`            | CSS snippet                                                   |                   |
-| `-t, --target <target>`  | `chrome` for userChrome, `content` for userContent, or `both` | `both`            |
-| `--variant <name>`       | Select an ffcss variant                                       | first declared    |
-| `--overwrite`            | Replace installed themes and back up the old setup            | off               |
-| `--delete`               | Permanently delete replaced themes. Requires `--overwrite`    | off               |
+| Option                      | Description                                                   | Default           |
+| --------------------------- | ------------------------------------------------------------- | ----------------- |
+| `-p, --profile <number>`    | Profile number from `list`                                    | required          |
+| `-g, --github <owner/repo>` | GitHub repository                                             |                   |
+| `-u, --url <url>`           | Theme URL                                                     |                   |
+| `-l, --local [path]`        | Local CSS file or theme directory                             | current directory |
+| `-c, --css <css>`           | CSS snippet                                                   |                   |
+| `--target <target>`         | `both`, `chrome` for userChrome, or `content` for userContent | `both`            |
+| `--variant <name>`          | Select an ffcss variant                                       | first declared    |
+| `--overwrite`               | Replace installed themes and back up the old setup            | off               |
+| `--delete`                  | Permanently delete replaced themes. Requires `--overwrite`    | off               |
 
 ```bash
 npx firefox-css-theme install --profile 1 --github owner/repo
@@ -118,140 +159,115 @@ npx firefox-css-theme install --profile 1 --local ./my-theme --target content
 Preview a theme or profile in a temporary Firefox window.
 
 ```
-preview (--profile <number> | --local [path] | --github <owner/repo> | --url <url> | --css <css>)
+preview [--profile <number>]
+        [--github <owner/repo> | --url <url> | --local [path] | --css <css>]
         [--target both|chrome|content]
         [--variant <name>]
         [--binary <path>]
+        [--atbc]
 ```
 
-| Option                   | Description                                                            | Default                         |
-| ------------------------ | ---------------------------------------------------------------------- | ------------------------------- |
-| `-p, --profile <number>` | Preview a profile's setup                                              | required without a theme source |
-| `--local [path]`         | Local CSS file or directory. Bare `--local` uses the current directory |                                 |
-| `--github <owner/repo>`  | GitHub repository                                                      |                                 |
-| `--url <url>`            | Theme URL                                                              |                                 |
-| `--css <css>`            | CSS snippet                                                            |                                 |
-| `-t, --target <target>`  | Preview userChrome, userContent, or both                               | `both`                          |
-| `--variant <name>`       | Select an ffcss variant                                                | first declared                  |
-| `-b, --binary <path>`    | Firefox executable (auto-detected if omitted)                          |                                 |
+| Option                      | Description                                                            | Default                         |
+| --------------------------- | ---------------------------------------------------------------------- | ------------------------------- |
+| `-p, --profile <number>`    | Append the theme to a profile's setup                                  | required without a theme source |
+| `-g, --github <owner/repo>` | GitHub repository                                                      |                                 |
+| `-u, --url <url>`           | Theme URL                                                              |                                 |
+| `-l, --local [path]`        | Local CSS file or directory. Bare `--local` uses the current directory |                                 |
+| `-c, --css <css>`           | CSS snippet                                                            |                                 |
+| `--target <target>`         | Preview both, userChrome, or userContent                               | `both`                          |
+| `--variant <name>`          | Select an ffcss variant                                                | first declared                  |
+| `-b, --binary <path>`       | Firefox executable (auto-detected if omitted)                          |                                 |
+| `--atbc`                    | Preview with Adaptive Tab Bar Colour                                   | off                             |
 
 ```bash
 npx firefox-css-theme preview --profile 1
 npx firefox-css-theme preview --github owner/repo
-```
-
-### MANAGE
-
-Move, enable or disable a theme in userChrome or userContent.
-
-```
-manage <theme> --profile <number> (--up | --down | --enable | --disable)
-```
-
-| Option                   | Description                                 | Default  |
-| ------------------------ | ------------------------------------------- | -------- |
-| `<theme>`                | Theme number from `list --profile <number>` | required |
-| `-p, --profile <number>` | Profile number from `list`                  | required |
-| `--up`                   | Move the theme up                           | off      |
-| `--down`                 | Move the theme down                         | off      |
-| `--enable`               | Enable the theme                            | off      |
-| `--disable`              | Disable the theme                           | off      |
-
-```bash
-npx firefox-css-theme manage 2 --profile 1 --up
-npx firefox-css-theme manage 1 --profile 1 --disable
-```
-
-### REMOVE
-
-Remove a theme from userChrome or userContent. Aliases are `rm` and `uninstall`.
-
-```
-remove <theme> --profile <number> [--delete]
-```
-
-| Option                   | Description                                                                | Default  |
-| ------------------------ | -------------------------------------------------------------------------- | -------- |
-| `<theme>`                | Theme number from `list --profile <number>`                                | required |
-| `-p, --profile <number>` | Profile number from `list`                                                 | required |
-| `--delete`               | Permanently delete theme files once absent from userChrome and userContent | off      |
-
-```bash
-npx firefox-css-theme remove 1 --profile 1
-npx firefox-css-theme remove 2 --profile 1 --delete
-```
-
-### LIST
-
-List Firefox profiles. Use `--profile` to list themes in a profile. The alias is `ls`.
-
-```
-list [--profile <number> [--target chrome|content]]
-```
-
-| Option                   | Description                                               | Default |
-| ------------------------ | --------------------------------------------------------- | ------- |
-| `-p, --profile <number>` | List themes in the numbered profile                       |         |
-| `-t, --target <target>`  | Show userChrome or userContent. Theme numbers stay shared |         |
-
-```bash
-npx firefox-css-theme list
-npx firefox-css-theme list --profile 1
-```
-
-### INFO
-
-Show an installed theme’s details or open its source.
-
-```
-info <theme> --profile <number> [--open]
-```
-
-| Option                   | Description                                 | Default  |
-| ------------------------ | ------------------------------------------- | -------- |
-| `<theme>`                | Theme number from `list --profile <number>` | required |
-| `-p, --profile <number>` | Profile number from `list`                  | required |
-| `--open`                 | Open the theme source                       | off      |
-
-```bash
-npx firefox-css-theme info 1 --profile 1
-npx firefox-css-theme info 1 --profile 1 --open
+npx firefox-css-theme preview --profile 1 --github owner/repo --atbc
 ```
 
 ### UPDATE
 
+Aliases: `up`, `upgrade`
+
 Update one remote theme or all remote themes.
 
 ```
-update [theme] --profile <number>
+update --profile <number> [--theme <number>]
 ```
 
 | Option                   | Description                                 | Default           |
 | ------------------------ | ------------------------------------------- | ----------------- |
-| `[theme]`                | Theme number from `list --profile <number>` | all remote themes |
 | `-p, --profile <number>` | Profile number from `list`                  | required          |
+| `-t, --theme <number>`   | Theme number from `list --profile <number>` | all remote themes |
 
 ```bash
 npx firefox-css-theme update --profile 1
-npx firefox-css-theme update 1 --profile 1
+npx firefox-css-theme update --profile 1 --theme 1
+```
+
+### MANAGE
+
+Move, enable, disable or rename a theme in userChrome or userContent.
+
+```
+manage --profile <number> --theme <number> (--up | --down | --enable | --disable | --rename <name>)
+```
+
+| Option                   | Description                                 | Default  |
+| ------------------------ | ------------------------------------------- | -------- |
+| `-p, --profile <number>` | Profile number from `list`                  | required |
+| `-t, --theme <number>`   | Theme number from `list --profile <number>` | required |
+| `--up`                   | Move the theme up                           | off      |
+| `--down`                 | Move the theme down                         | off      |
+| `--enable`               | Enable the theme                            | off      |
+| `--disable`              | Disable the theme                           | off      |
+| `-r, --rename <name>`    | Rename a custom or local theme              |          |
+
+```bash
+npx firefox-css-theme manage --profile 1 --theme 2 --up
+npx firefox-css-theme manage --profile 1 --theme 1 --disable
+npx firefox-css-theme manage --profile 1 --theme 1 --rename "My theme"
+```
+
+### REMOVE
+
+Aliases: `rm`, `uninstall`
+
+Remove a theme from userChrome or userContent.
+
+```
+remove --profile <number> --theme <number> [--delete]
+```
+
+| Option                   | Description                                                                | Default  |
+| ------------------------ | -------------------------------------------------------------------------- | -------- |
+| `-p, --profile <number>` | Profile number from `list`                                                 | required |
+| `-t, --theme <number>`   | Theme number from `list --profile <number>`                                | required |
+| `--delete`               | Permanently delete theme files once absent from userChrome and userContent | off      |
+
+```bash
+npx firefox-css-theme remove --profile 1 --theme 1
+npx firefox-css-theme remove --profile 1 --theme 2 --delete
 ```
 
 ### CREATE
 
+Aliases: `new`, `init`
+
 Create a starter Firefox CSS theme project.
 
 ```
-create [--name <name>] [--target chrome|content|both]
+create [--name <name>] [--target both|chrome|content]
 ```
 
-| Option                  | Description                                   | Default            |
-| ----------------------- | --------------------------------------------- | ------------------ |
-| `-n, --name <name>`     | Theme name. Use `.` for the current directory | `my-firefox-theme` |
-| `-t, --target <target>` | `chrome`, `content`, or `both`                | `chrome`           |
+| Option              | Description                                   | Default            |
+| ------------------- | --------------------------------------------- | ------------------ |
+| `-n, --name <name>` | Theme name. Use `.` for the current directory | `my-firefox-theme` |
+| `--target <target>` | `both`, `chrome`, or `content`                | `chrome`           |
 
 ```bash
 npx firefox-css-theme create
-npx firefox-css-theme create --name "Quiet" --target both
+npx firefox-css-theme create --name "cool-css-theme" --target both
 ```
 
 ### START
@@ -259,17 +275,17 @@ npx firefox-css-theme create --name "Quiet" --target both
 Launch Firefox with live CSS reloading.
 
 ```
-start [--profile <number|temporary>] [--binary <path>] [--headless] [--atbc] [--no-toolbox] [--no-watch]
+start [--profile <number>] [--binary <path>] [--headless] [--atbc] [--no-toolbox] [--no-watch]
 ```
 
-| Option                    | Description                                                 | Default     |
-| ------------------------- | ----------------------------------------------------------- | ----------- |
-| `-p, --profile <profile>` | Profile number from `list` or `temporary`                   | `temporary` |
-| `-b, --binary <path>`     | Firefox executable (auto-detected if omitted)               |             |
-| `--headless`              | Run Firefox without a window                                | off         |
-| `--atbc`                  | Enable Adaptive Tab Bar Colour                              | off         |
-| `--no-toolbox`            | Disable the Browser Toolbox. Headless mode also disables it | off         |
-| `--no-watch`              | Disable file watching                                       | off         |
+| Option                   | Description                                                 | Default           |
+| ------------------------ | ----------------------------------------------------------- | ----------------- |
+| `-p, --profile <number>` | Profile number from `list`                                  | temporary profile |
+| `-b, --binary <path>`    | Firefox executable (auto-detected if omitted)               |                   |
+| `--headless`             | Run Firefox without a window                                | off               |
+| `--atbc`                 | Enable Adaptive Tab Bar Colour                              | off               |
+| `--no-toolbox`           | Disable the Browser Toolbox. Headless mode also disables it | off               |
+| `--no-watch`             | Disable file watching                                       | off               |
 
 ```bash
 npx firefox-css-theme start --profile 1
@@ -281,13 +297,13 @@ npx firefox-css-theme start --headless
 Start the MCP server for browser inspection and live styling.
 
 ```
-mcp [--profile <number|temporary>] [--binary <path>]
+mcp [--profile <number>] [--binary <path>]
 ```
 
-| Option                    | Description                                   | Default     |
-| ------------------------- | --------------------------------------------- | ----------- |
-| `-p, --profile <profile>` | Profile number from `list` or `temporary`     | `temporary` |
-| `-b, --binary <path>`     | Firefox executable (auto-detected if omitted) |             |
+| Option                   | Description                                   | Default           |
+| ------------------------ | --------------------------------------------- | ----------------- |
+| `-p, --profile <number>` | Profile number from `list`                    | temporary profile |
+| `-b, --binary <path>`    | Firefox executable (auto-detected if omitted) |                   |
 
 ```bash
 npx firefox-css-theme mcp
